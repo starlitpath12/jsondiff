@@ -1,0 +1,88 @@
+package com.jsondiff.cli;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.jsondiff.core.DiffEngine;
+import com.jsondiff.core.DiffOp;
+import com.jsondiff.io.JsonReader;
+import com.jsondiff.output.PatchRenderer;
+import com.jsondiff.output.TextRenderer;
+
+import java.util.ArrayList;
+import java.util.List;
+
+public class Main {
+
+    public static void main(String[] args) {
+        boolean patch = false;
+        boolean quiet = false;
+        boolean ignoreOrder = false;
+        boolean color = false;
+        boolean help = false;
+        List<String> positional = new ArrayList<>();
+
+        for (String arg : args) {
+            switch (arg) {
+                case "--patch":
+                    patch = true;
+                    break;
+                case "--quiet":
+                    quiet = true;
+                    break;
+                case "--ignore-order":
+                    ignoreOrder = true;
+                    break;
+                case "--color":
+                    color = true;
+                    break;
+                case "-h":
+                case "--help":
+                    help = true;
+                    break;
+                default:
+                    positional.add(arg);
+                    break;
+            }
+        }
+
+        if (help) {
+            usage();
+            System.exit(0);
+        }
+        if (positional.size() != 2) {
+            usage();
+            System.exit(2);
+        }
+
+        try {
+            JsonNode left = JsonReader.read(positional.get(0));
+            JsonNode right = JsonReader.read(positional.get(1));
+            DiffEngine engine = new DiffEngine(ignoreOrder);
+            List<DiffOp> ops = engine.diff(left, right, "");
+
+            if (quiet) {
+                System.exit(ops.isEmpty() ? 0 : 1);
+            }
+
+            if (patch) {
+                new PatchRenderer(JsonReader.mapper()).render(ops);
+            } else {
+                new TextRenderer(JsonReader.mapper(), color).render(ops);
+            }
+            System.exit(ops.isEmpty() ? 0 : 1);
+        } catch (Exception e) {
+            System.err.println("error: " + e.getMessage());
+            System.exit(2);
+        }
+    }
+
+    private static void usage() {
+        System.out.println("Usage: jsondiff [options] <left.json> <right.json>");
+        System.out.println("Options:");
+        System.out.println("  --patch          Output RFC 6902 JSON Patch");
+        System.out.println("  --quiet          Suppress output; exit code only");
+        System.out.println("  --ignore-order   Treat arrays as unordered");
+        System.out.println("  --color          Colorize text output");
+        System.out.println("  -h, --help       Show this help");
+        System.out.println("Exit codes: 0 equal, 1 differences, 2 error");
+    }
+}

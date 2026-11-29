@@ -1,2 +1,118 @@
 # jsondiff
-A Java command-line tool that compares two JSON documents and reports semantic differences as readable text or an RFC 6902 JSON Patch, with JUnit 5 tests.
+
+`jsondiff` is a small Java command-line tool that compares two JSON
+documents and reports their semantic differences. It can print a
+human-readable summary or emit an RFC 6902 JSON Patch, and exits with a
+status code suitable for use in scripts and CI pipelines.
+
+## Features
+
+- Recursive comparison of objects, arrays, and scalar values
+- Added (`+`), removed (`-`), and changed (`~`) entries with JSON Pointer paths
+- Optional RFC 6902 JSON Patch output (`--patch`)
+- Optional unordered array comparison (`--ignore-order`)
+- Optional ANSI color output (`--color`)
+- Reads files or stdin (`-`)
+- Exit codes: `0` equal, `1` differences, `2` error
+
+## Requirements
+
+- JDK 17 or newer
+- Apache Maven 3.8 or newer
+
+## Build
+
+```bash
+mvn -q -DskipTests package
+```
+
+This produces `target/jsondiff.jar`, an executable fat jar.
+
+## Run
+
+```bash
+java -jar target/jsondiff.jar left.json right.json
+```
+
+### Examples
+
+`left.json`:
+
+```json
+{
+  "name": "app",
+  "version": 1,
+  "tags": ["a", "b"],
+  "meta": { "owner": "alice", "count": 2 }
+}
+```
+
+`right.json`:
+
+```json
+{
+  "name": "app",
+  "version": 2,
+  "tags": ["a", "b", "c"],
+  "meta": { "owner": "bob" }
+}
+```
+
+```bash
+$ java -jar target/jsondiff.jar left.json right.json
+~ /version: 1 -> 2
++ /tags/2: "c"
+~ /meta/owner: "alice" -> "bob"
+- /meta/count: 2
+```
+
+JSON Patch output:
+
+```bash
+$ java -jar target/jsondiff.jar --patch left.json right.json
+[
+  {
+    "op": "replace",
+    "path": "/version",
+    "value": 2
+  },
+  {
+    "op": "add",
+    "path": "/tags/2",
+    "value": "c"
+  },
+  {
+    "op": "replace",
+    "path": "/meta/owner",
+    "value": "bob"
+  },
+  {
+    "op": "remove",
+    "path": "/meta/count"
+  }
+]
+```
+
+Read from stdin:
+
+```bash
+cat right.json | java -jar target/jsondiff.jar left.json -
+```
+
+## Tests
+
+```bash
+mvn test
+```
+
+## Notes and limitations
+
+- Array differences are reported by index. Removing an element from the
+  middle of an array shifts later indices, which is reflected in the
+  generated paths but may require care when applying patches by hand.
+- `--ignore-order` compares arrays as multisets and, when they differ,
+  reports a single replacement of the whole array.
+
+## License
+
+MIT
