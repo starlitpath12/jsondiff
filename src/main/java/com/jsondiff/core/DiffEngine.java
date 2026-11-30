@@ -5,10 +5,9 @@ import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 
 import java.util.ArrayList;
-import java.util.Collections;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
-import java.util.TreeSet;
 
 /**
  * Recursively compares two JSON nodes and produces a list of {@link DiffOp}s.
@@ -41,7 +40,7 @@ public class DiffEngine {
         if (leftObject && rightObject) {
             ObjectNode lo = (ObjectNode) left;
             ObjectNode ro = (ObjectNode) right;
-            Set<String> keys = new TreeSet<>();
+            Set<String> keys = new LinkedHashSet<>();
             lo.fieldNames().forEachRemaining(keys::add);
             ro.fieldNames().forEachRemaining(keys::add);
             for (String key : keys) {
@@ -64,15 +63,18 @@ public class DiffEngine {
             } else {
                 ArrayNode la = (ArrayNode) left;
                 ArrayNode ra = (ArrayNode) right;
-                int n = Math.max(la.size(), ra.size());
-                for (int i = 0; i < n; i++) {
+                int common = Math.min(la.size(), ra.size());
+                for (int i = 0; i < common; i++) {
                     String child = path + "/" + i;
-                    if (i >= la.size()) {
-                        ops.add(new DiffOp(DiffOp.Type.ADD, child, null, ra.get(i)));
-                    } else if (i >= ra.size()) {
-                        ops.add(new DiffOp(DiffOp.Type.REMOVE, child, la.get(i), null));
-                    } else {
-                        ops.addAll(diff(la.get(i), ra.get(i), child));
+                    ops.addAll(diff(la.get(i), ra.get(i), child));
+                }
+                if (la.size() > ra.size()) {
+                    for (int i = la.size() - 1; i >= ra.size(); i--) {
+                        ops.add(new DiffOp(DiffOp.Type.REMOVE, path + "/" + i, la.get(i), null));
+                    }
+                } else if (la.size() < ra.size()) {
+                    for (int i = la.size(); i < ra.size(); i++) {
+                        ops.add(new DiffOp(DiffOp.Type.ADD, path + "/" + i, null, ra.get(i)));
                     }
                 }
             }
@@ -86,17 +88,24 @@ public class DiffEngine {
         if (a.size() != b.size()) {
             return false;
         }
-        List<String> left = new ArrayList<>();
-        List<String> right = new ArrayList<>();
-        for (JsonNode n : a) {
-            left.add(n.toString());
+        List<JsonNode> remaining = new ArrayList<>();
+        for (JsonNode node : b) {
+            remaining.add(node);
         }
-        for (JsonNode n : b) {
-            right.add(n.toString());
+        for (JsonNode node : a) {
+            int match = -1;
+            for (int i = 0; i < remaining.size(); i++) {
+                if (node.equals(remaining.get(i))) {
+                    match = i;
+                    break;
+                }
+            }
+            if (match < 0) {
+                return false;
+            }
+            remaining.remove(match);
         }
-        Collections.sort(left);
-        Collections.sort(right);
-        return left.equals(right);
+        return true;
     }
 
     private String escape(String segment) {
