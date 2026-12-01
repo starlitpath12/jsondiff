@@ -17,6 +17,7 @@ public class Main {
         boolean quiet = false;
         boolean ignoreOrder = false;
         boolean color = false;
+        boolean compact = false;
         boolean help = false;
         List<String> positional = new ArrayList<>();
 
@@ -33,6 +34,9 @@ public class Main {
                     break;
                 case "--color":
                     color = true;
+                    break;
+                case "--compact":
+                    compact = true;
                     break;
                 case "-h":
                 case "--help":
@@ -64,7 +68,7 @@ public class Main {
             }
 
             if (patch) {
-                new PatchRenderer(JsonReader.mapper()).render(ops);
+                new PatchRenderer(JsonReader.mapper(), compact).render(ops);
             } else {
                 new TextRenderer(JsonReader.mapper(), color).render(ops);
             }
@@ -79,6 +83,7 @@ public class Main {
         System.out.println("Usage: jsondiff [options] <left.json> <right.json>");
         System.out.println("Options:");
         System.out.println("  --patch          Output RFC 6902 JSON Patch");
+        System.out.println("  --compact        Compact JSON Patch output (with --patch)");
         System.out.println("  --quiet          Suppress output; exit code only");
         System.out.println("  --ignore-order   Treat arrays as unordered");
         System.out.println("  --color          Colorize text output");

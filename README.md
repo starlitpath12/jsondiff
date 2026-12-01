@@ -10,6 +10,7 @@ status code suitable for use in scripts and CI pipelines.
 - Recursive comparison of objects, arrays, and scalar values
 - Added (`+`), removed (`-`), and changed (`~`) entries with JSON Pointer paths
 - Optional RFC 6902 JSON Patch output (`--patch`)
+- Optional compact JSON Patch output (`--compact`, with `--patch`)
 - Optional unordered array comparison (`--ignore-order`)
 - Optional ANSI color output (`--color`)
 - Reads files or stdin (`-`)
@@ -91,6 +92,13 @@ $ java -jar target/jsondiff.jar --patch left.json right.json
     "path": "/meta/count"
   }
 ]
+```
+
+Compact JSON Patch output:
+
+```bash
+$ java -jar target/jsondiff.jar --patch --compact left.json right.json
+[{"op":"replace","path":"/version","value":2},{"op":"add","path":"/tags/2","value":"c"},{"op":"replace","path":"/meta/owner","value":"bob"},{"op":"remove","path":"/meta/count"}]
 ```
 
 Read from stdin:

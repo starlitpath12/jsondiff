@@ -13,9 +13,15 @@ import java.util.List;
 public final class PatchRenderer {
 
     private final ObjectMapper mapper;
+    private final boolean compact;
 
     public PatchRenderer(ObjectMapper mapper) {
+        this(mapper, false);
+    }
+
+    public PatchRenderer(ObjectMapper mapper, boolean compact) {
         this.mapper = mapper;
+        this.compact = compact;
     }
 
     public void render(List<DiffOp> ops) throws Exception {
@@ -39,6 +45,10 @@ public final class PatchRenderer {
             }
             array.add(entry);
         }
-        System.out.println(mapper.writerWithDefaultPrettyPrinter().writeValueAsString(array));
+        if (compact) {
+            System.out.println(mapper.writeValueAsString(array));
+        } else {
+            System.out.println(mapper.writerWithDefaultPrettyPrinter().writeValueAsString(array));
+        }
     }
 }
