@@ -1,5 +1,6 @@
 package com.jsondiff.io;
 
+import com.fasterxml.jackson.core.JsonParser;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
@@ -18,7 +19,9 @@ public final class JsonReader {
 
     public static JsonNode read(String spec) throws IOException {
         if ("-".equals(spec)) {
-            return MAPPER.readTree(System.in);
+            JsonParser parser = MAPPER.createParser(System.in);
+            parser.disable(JsonParser.Feature.AUTO_CLOSE_SOURCE);
+            return MAPPER.readTree(parser);
         }
         return MAPPER.readTree(new File(spec));
     }

@@ -12,7 +12,7 @@ import java.util.List;
 
 public class Main {
 
-    public static void main(String[] args) {
+    public static int run(String[] args) {
         boolean patch = false;
         boolean quiet = false;
         boolean ignoreOrder = false;
@@ -50,11 +50,11 @@ public class Main {
 
         if (help) {
             usage();
-            System.exit(0);
+            return 0;
         }
         if (positional.size() != 2) {
             usage();
-            System.exit(2);
+            return 2;
         }
 
         try {
@@ -64,7 +64,7 @@ public class Main {
             List<DiffOp> ops = engine.diff(left, right, "");
 
             if (quiet) {
-                System.exit(ops.isEmpty() ? 0 : 1);
+                return ops.isEmpty() ? 0 : 1;
             }
 
             if (patch) {
@@ -72,11 +72,15 @@ public class Main {
             } else {
                 new TextRenderer(JsonReader.mapper(), color).render(ops);
             }
-            System.exit(ops.isEmpty() ? 0 : 1);
+            return ops.isEmpty() ? 0 : 1;
         } catch (Exception e) {
             System.err.println("error: " + e.getMessage());
-            System.exit(2);
+            return 2;
         }
+    }
+
+    public static void main(String[] args) {
+        System.exit(run(args));
     }
 
     private static void usage() {

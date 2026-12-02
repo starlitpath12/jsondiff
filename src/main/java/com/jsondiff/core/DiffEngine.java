@@ -21,6 +21,9 @@ public class DiffEngine {
     }
 
     public List<DiffOp> diff(JsonNode left, JsonNode right, String path) {
+        if (path == null) {
+            path = "";
+        }
         List<DiffOp> ops = new ArrayList<>();
         if (left == null) {
             left = com.fasterxml.jackson.databind.node.NullNode.getInstance();
