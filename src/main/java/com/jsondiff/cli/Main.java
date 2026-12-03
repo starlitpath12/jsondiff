@@ -19,32 +19,43 @@ public class Main {
         boolean color = false;
         boolean compact = false;
         boolean help = false;
+        boolean optionsEnded = false;
         List<String> positional = new ArrayList<>();
 
-        for (String arg : args) {
-            switch (arg) {
-                case "--patch":
-                    patch = true;
-                    break;
-                case "--quiet":
-                    quiet = true;
-                    break;
-                case "--ignore-order":
-                    ignoreOrder = true;
-                    break;
-                case "--color":
-                    color = true;
-                    break;
-                case "--compact":
-                    compact = true;
-                    break;
-                case "-h":
-                case "--help":
-                    help = true;
-                    break;
-                default:
-                    positional.add(arg);
-                    break;
+        for (int i = 0; i < args.length; i++) {
+            String arg = args[i];
+            if (!optionsEnded && "--".equals(arg)) {
+                optionsEnded = true;
+                continue;
+            }
+
+            if (!optionsEnded) {
+                switch (arg) {
+                    case "--patch":
+                        patch = true;
+                        break;
+                    case "--quiet":
+                        quiet = true;
+                        break;
+                    case "--ignore-order":
+                        ignoreOrder = true;
+                        break;
+                    case "--color":
+                        color = true;
+                        break;
+                    case "--compact":
+                        compact = true;
+                        break;
+                    case "-h":
+                    case "--help":
+                        help = true;
+                        break;
+                    default:
+                        positional.add(arg);
+                        break;
+                }
+            } else {
+                positional.add(arg);
             }
         }
 
@@ -58,6 +69,9 @@ public class Main {
         }
 
         try {
+            if (positional.get(0).equals("-") && positional.get(1).equals("-")) {
+                throw new IllegalArgumentException("cannot read standard input for both documents");
+            }
             JsonNode left = JsonReader.read(positional.get(0));
             JsonNode right = JsonReader.read(positional.get(1));
             DiffEngine engine = new DiffEngine(ignoreOrder);
