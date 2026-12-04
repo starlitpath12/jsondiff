@@ -13,6 +13,10 @@ import java.util.List;
 public class Main {
 
     public static int run(String[] args) {
+        if (args == null) {
+            args = new String[0];
+        }
+
         boolean patch = false;
         boolean quiet = false;
         boolean ignoreOrder = false;

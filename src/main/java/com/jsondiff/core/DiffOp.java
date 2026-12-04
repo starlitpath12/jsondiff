@@ -18,7 +18,7 @@ public class DiffOp {
 
     public DiffOp(Type type, String path, JsonNode oldValue, JsonNode newValue) {
         this.type = type;
-        this.path = path;
+        this.path = path == null ? "" : path;
         this.oldValue = oldValue;
         this.newValue = newValue;
     }

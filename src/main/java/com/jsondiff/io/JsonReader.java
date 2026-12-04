@@ -18,6 +18,9 @@ public final class JsonReader {
     }
 
     public static JsonNode read(String spec) throws IOException {
+        if (spec == null) {
+            throw new IllegalArgumentException("input spec must not be null");
+        }
         if ("-".equals(spec)) {
             JsonParser parser = MAPPER.createParser(System.in);
             parser.disable(JsonParser.Feature.AUTO_CLOSE_SOURCE);
