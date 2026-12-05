@@ -88,6 +88,14 @@ class DiffEngineTest {
     }
 
     @Test
+    void ignoreOrderComparesNestedArraysRecursively() throws Exception {
+        JsonNode a = mapper.readTree("[[1,2],[3]]");
+        JsonNode b = mapper.readTree("[[3],[2,1]]");
+        assertTrue(new DiffEngine(true).diff(a, b, "").isEmpty());
+        assertFalse(new DiffEngine(false).diff(a, b, "").isEmpty());
+    }
+
+    @Test
     void replacesRootScalar() throws Exception {
         JsonNode a = mapper.readTree("1");
         JsonNode b = mapper.readTree("2");

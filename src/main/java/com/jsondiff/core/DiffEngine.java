@@ -98,7 +98,7 @@ public class DiffEngine {
         for (JsonNode node : a) {
             int match = -1;
             for (int i = 0; i < remaining.size(); i++) {
-                if (node.equals(remaining.get(i))) {
+                if (nodesEqualIgnoringOrder(node, remaining.get(i))) {
                     match = i;
                     break;
                 }
@@ -109,6 +109,38 @@ public class DiffEngine {
             remaining.remove(match);
         }
         return true;
+    }
+
+    private boolean nodesEqualIgnoringOrder(JsonNode a, JsonNode b) {
+        if (a == b) {
+            return true;
+        }
+        if (a == null || b == null) {
+            return false;
+        }
+        if (a.isArray() && b.isArray()) {
+            return multisetEqual((ArrayNode) a, (ArrayNode) b);
+        }
+        if (a.isObject() && b.isObject()) {
+            ObjectNode oa = (ObjectNode) a;
+            ObjectNode ob = (ObjectNode) b;
+            if (oa.size() != ob.size()) {
+                return false;
+            }
+            Set<String> keys = new LinkedHashSet<>();
+            oa.fieldNames().forEachRemaining(keys::add);
+            ob.fieldNames().forEachRemaining(keys::add);
+            for (String key : keys) {
+                if (!oa.has(key) || !ob.has(key)) {
+                    return false;
+                }
+                if (!nodesEqualIgnoringOrder(oa.get(key), ob.get(key))) {
+                    return false;
+                }
+            }
+            return true;
+        }
+        return a.equals(b);
     }
 
     private String escape(String segment) {
