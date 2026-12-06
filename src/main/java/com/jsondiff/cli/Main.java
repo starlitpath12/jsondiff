@@ -63,6 +63,10 @@ public class Main {
             }
         }
 
+        if (color && System.getenv("NO_COLOR") != null) {
+            color = false;
+        }
+
         if (help) {
             usage();
             return 0;
