@@ -31,7 +31,7 @@ public class DiffEngine {
         if (right == null) {
             right = com.fasterxml.jackson.databind.node.NullNode.getInstance();
         }
-        if (left.equals(right)) {
+        if (sameNode(left, right)) {
             return ops;
         }
 
@@ -87,6 +87,51 @@ public class DiffEngine {
         return ops;
     }
 
+    private boolean sameNode(JsonNode a, JsonNode b) {
+        if (a == b) {
+            return true;
+        }
+        if (a == null || b == null) {
+            return false;
+        }
+        if (a.isNumber() && b.isNumber()) {
+            return a.decimalValue().compareTo(b.decimalValue()) == 0;
+        }
+        if (a.isArray() && b.isArray()) {
+            ArrayNode aa = (ArrayNode) a;
+            ArrayNode bb = (ArrayNode) b;
+            if (aa.size() != bb.size()) {
+                return false;
+            }
+            for (int i = 0; i < aa.size(); i++) {
+                if (!sameNode(aa.get(i), bb.get(i))) {
+                    return false;
+                }
+            }
+            return true;
+        }
+        if (a.isObject() && b.isObject()) {
+            ObjectNode oa = (ObjectNode) a;
+            ObjectNode ob = (ObjectNode) b;
+            if (oa.size() != ob.size()) {
+                return false;
+            }
+            for (String key : iterableFieldNames(oa)) {
+                if (!ob.has(key) || !sameNode(oa.get(key), ob.get(key))) {
+                    return false;
+                }
+            }
+            return true;
+        }
+        return a.equals(b);
+    }
+
+    private Iterable<String> iterableFieldNames(ObjectNode node) {
+        List<String> keys = new ArrayList<>();
+        node.fieldNames().forEachRemaining(keys::add);
+        return keys;
+    }
+
     private boolean multisetEqual(ArrayNode a, ArrayNode b) {
         if (a.size() != b.size()) {
             return false;
@@ -118,6 +163,9 @@ public class DiffEngine {
         if (a == null || b == null) {
             return false;
         }
+        if (a.isNumber() && b.isNumber()) {
+            return a.decimalValue().compareTo(b.decimalValue()) == 0;
+        }
         if (a.isArray() && b.isArray()) {
             return multisetEqual((ArrayNode) a, (ArrayNode) b);
         }
@@ -127,10 +175,11 @@ public class DiffEngine {
             if (oa.size() != ob.size()) {
                 return false;
             }
-            Set<String> keys = new LinkedHashSet<>();
+            List<String> keys = new ArrayList<>();
             oa.fieldNames().forEachRemaining(keys::add);
             ob.fieldNames().forEachRemaining(keys::add);
-            for (String key : keys) {
+            LinkedHashSet<String> uniqueKeys = new LinkedHashSet<>(keys);
+            for (String key : uniqueKeys) {
                 if (!oa.has(key) || !ob.has(key)) {
                     return false;
                 }

@@ -113,4 +113,26 @@ class DiffEngineTest {
         assertEquals(1, ops.size());
         assertEquals("/a~1b", ops.get(0).path);
     }
+
+    @Test
+    void treatsNumericallyEqualNumbersAsEqual() throws Exception {
+        JsonNode a = mapper.readTree("{\"x\":1}");
+        JsonNode b = mapper.readTree("{\"x\":1.0}");
+        assertTrue(new DiffEngine(false).diff(a, b, "").isEmpty());
+    }
+
+    @Test
+    void treatsNumericallyEqualNumbersInArrays() throws Exception {
+        JsonNode a = mapper.readTree("[1,2]");
+        JsonNode b = mapper.readTree("[1.0,2]");
+        assertTrue(new DiffEngine(false).diff(a, b, "").isEmpty());
+    }
+
+    @Test
+    void treatsNumericallyEqualNumbersInUnorderedArrays() throws Exception {
+        JsonNode a = mapper.readTree("[1,2]");
+        JsonNode b = mapper.readTree("[2.0,1.0]");
+        assertTrue(new DiffEngine(true).diff(a, b, "").isEmpty());
+        assertFalse(new DiffEngine(false).diff(a, b, "").isEmpty());
+    }
 }
