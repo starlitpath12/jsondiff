@@ -42,6 +42,9 @@ public final class TextRenderer {
     }
 
     private String node(JsonNode n) {
+        if (n == null) {
+            return "null";
+        }
         try {
             return mapper.writeValueAsString(n);
         } catch (Exception e) {

@@ -1,7 +1,9 @@
 package com.jsondiff.output;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
+import com.fasterxml.jackson.databind.node.NullNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.jsondiff.core.DiffOp;
 
@@ -41,7 +43,11 @@ public final class PatchRenderer {
             }
             entry.put("path", op.path);
             if (op.type != DiffOp.Type.REMOVE) {
-                entry.set("value", op.newValue);
+                JsonNode value = op.newValue;
+                if (value == null) {
+                    value = NullNode.getInstance();
+                }
+                entry.set("value", value);
             }
             array.add(entry);
         }
