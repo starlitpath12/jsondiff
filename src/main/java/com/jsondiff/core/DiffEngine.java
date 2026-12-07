@@ -1,198 +1,148 @@
 package com.jsondiff.core;
 
 import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.node.ArrayNode;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.junit.jupiter.api.Test;
 
-import java.util.ArrayList;
-import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Set;
 
-/**
- * Recursively compares two JSON nodes and produces a list of {@link DiffOp}s.
- */
-public class DiffEngine {
+import static org.junit.jupiter.api.Assertions.*;
 
-    private final boolean ignoreOrder;
+class DiffEngineTest {
 
-    public DiffEngine(boolean ignoreOrder) {
-        this.ignoreOrder = ignoreOrder;
+    private final ObjectMapper mapper = new ObjectMapper();
+
+    @Test
+    void identicalDocumentsProduceNoOps() throws Exception {
+        JsonNode a = mapper.readTree("{\"a\":1,\"b\":[1,2]}");
+        JsonNode b = mapper.readTree("{\"a\":1,\"b\":[1,2]}");
+        assertTrue(new DiffEngine(false).diff(a, b, "").isEmpty());
     }
 
-    public List<DiffOp> diff(JsonNode left, JsonNode right, String path) {
-        if (path == null) {
-            path = "";
-        }
-        List<DiffOp> ops = new ArrayList<>();
-        if (left == null) {
-            left = com.fasterxml.jackson.databind.node.NullNode.getInstance();
-        }
-        if (right == null) {
-            right = com.fasterxml.jackson.databind.node.NullNode.getInstance();
-        }
-        if (sameNode(left, right)) {
-            return ops;
-        }
-
-        boolean leftObject = left.isObject();
-        boolean rightObject = right.isObject();
-        boolean leftArray = left.isArray();
-        boolean rightArray = right.isArray();
-
-        if (leftObject && rightObject) {
-            ObjectNode lo = (ObjectNode) left;
-            ObjectNode ro = (ObjectNode) right;
-            Set<String> keys = new LinkedHashSet<>();
-            lo.fieldNames().forEachRemaining(keys::add);
-            ro.fieldNames().forEachRemaining(keys::add);
-            for (String key : keys) {
-                String child = path + "/" + escape(key);
-                boolean inLeft = lo.has(key);
-                boolean inRight = ro.has(key);
-                if (!inLeft) {
-                    ops.add(new DiffOp(DiffOp.Type.ADD, child, null, ro.get(key)));
-                } else if (!inRight) {
-                    ops.add(new DiffOp(DiffOp.Type.REMOVE, child, lo.get(key), null));
-                } else {
-                    ops.addAll(diff(lo.get(key), ro.get(key), child));
-                }
-            }
-        } else if (leftArray && rightArray) {
-            if (ignoreOrder) {
-                if (!multisetEqual((ArrayNode) left, (ArrayNode) right)) {
-                    ops.add(new DiffOp(DiffOp.Type.REPLACE, path, left, right));
-                }
-            } else {
-                ArrayNode la = (ArrayNode) left;
-                ArrayNode ra = (ArrayNode) right;
-                int common = Math.min(la.size(), ra.size());
-                for (int i = 0; i < common; i++) {
-                    String child = path + "/" + i;
-                    ops.addAll(diff(la.get(i), ra.get(i), child));
-                }
-                if (la.size() > ra.size()) {
-                    for (int i = la.size() - 1; i >= ra.size(); i--) {
-                        ops.add(new DiffOp(DiffOp.Type.REMOVE, path + "/" + i, la.get(i), null));
-                    }
-                } else if (la.size() < ra.size()) {
-                    for (int i = la.size(); i < ra.size(); i++) {
-                        ops.add(new DiffOp(DiffOp.Type.ADD, path + "/" + i, null, ra.get(i)));
-                    }
-                }
-            }
-        } else {
-            ops.add(new DiffOp(DiffOp.Type.REPLACE, path, left, right));
-        }
-        return ops;
+    @Test
+    void replacesScalarValue() throws Exception {
+        JsonNode a = mapper.readTree("{\"x\":1}");
+        JsonNode b = mapper.readTree("{\"x\":2}");
+        List<DiffOp> ops = new DiffEngine(false).diff(a, b, "");
+        assertEquals(1, ops.size());
+        assertEquals(DiffOp.Type.REPLACE, ops.get(0).type);
+        assertEquals("/x", ops.get(0).path);
     }
 
-    private boolean sameNode(JsonNode a, JsonNode b) {
-        if (a == b) {
-            return true;
-        }
-        if (a == null || b == null) {
-            return false;
-        }
-        if (a.isNumber() && b.isNumber()) {
-            return a.decimalValue().compareTo(b.decimalValue()) == 0;
-        }
-        if (a.isArray() && b.isArray()) {
-            ArrayNode aa = (ArrayNode) a;
-            ArrayNode bb = (ArrayNode) b;
-            if (aa.size() != bb.size()) {
-                return false;
-            }
-            for (int i = 0; i < aa.size(); i++) {
-                if (!sameNode(aa.get(i), bb.get(i))) {
-                    return false;
-                }
-            }
-            return true;
-        }
-        if (a.isObject() && b.isObject()) {
-            ObjectNode oa = (ObjectNode) a;
-            ObjectNode ob = (ObjectNode) b;
-            if (oa.size() != ob.size()) {
-                return false;
-            }
-            for (String key : iterableFieldNames(oa)) {
-                if (!ob.has(key) || !sameNode(oa.get(key), ob.get(key))) {
-                    return false;
-                }
-            }
-            return true;
-        }
-        return a.equals(b);
+    @Test
+    void addsAndRemovesFields() throws Exception {
+        JsonNode a = mapper.readTree("{\"a\":1,\"b\":2}");
+        JsonNode b = mapper.readTree("{\"a\":1,\"c\":3}");
+        List<DiffOp> ops = new DiffEngine(false).diff(a, b, "");
+        assertEquals(2, ops.size());
+        assertEquals(DiffOp.Type.REMOVE, ops.get(0).type);
+        assertEquals("/b", ops.get(0).path);
+        assertEquals(DiffOp.Type.ADD, ops.get(1).type);
+        assertEquals("/c", ops.get(1).path);
     }
 
-    private Iterable<String> iterableFieldNames(ObjectNode node) {
-        List<String> keys = new ArrayList<>();
-        node.fieldNames().forEachRemaining(keys::add);
-        return keys;
+    @Test
+    void replacesArrayElementByIndex() throws Exception {
+        JsonNode a = mapper.readTree("[1,2,3]");
+        JsonNode b = mapper.readTree("[1,9,3]");
+        List<DiffOp> ops = new DiffEngine(false).diff(a, b, "");
+        assertEquals(1, ops.size());
+        assertEquals(DiffOp.Type.REPLACE, ops.get(0).type);
+        assertEquals("/1", ops.get(0).path);
     }
 
-    private boolean multisetEqual(ArrayNode a, ArrayNode b) {
-        if (a.size() != b.size()) {
-            return false;
-        }
-        List<JsonNode> remaining = new ArrayList<>();
-        for (JsonNode node : b) {
-            remaining.add(node);
-        }
-        for (JsonNode node : a) {
-            int match = -1;
-            for (int i = 0; i < remaining.size(); i++) {
-                if (nodesEqualIgnoringOrder(node, remaining.get(i))) {
-                    match = i;
-                    break;
-                }
-            }
-            if (match < 0) {
-                return false;
-            }
-            remaining.remove(match);
-        }
-        return true;
+    @Test
+    void growsArray() throws Exception {
+        JsonNode a = mapper.readTree("[1,2]");
+        JsonNode b = mapper.readTree("[1,2,3]");
+        List<DiffOp> ops = new DiffEngine(false).diff(a, b, "");
+        assertEquals(1, ops.size());
+        assertEquals(DiffOp.Type.ADD, ops.get(0).type);
+        assertEquals("/2", ops.get(0).path);
     }
 
-    private boolean nodesEqualIgnoringOrder(JsonNode a, JsonNode b) {
-        if (a == b) {
-            return true;
-        }
-        if (a == null || b == null) {
-            return false;
-        }
-        if (a.isNumber() && b.isNumber()) {
-            return a.decimalValue().compareTo(b.decimalValue()) == 0;
-        }
-        if (a.isArray() && b.isArray()) {
-            return multisetEqual((ArrayNode) a, (ArrayNode) b);
-        }
-        if (a.isObject() && b.isObject()) {
-            ObjectNode oa = (ObjectNode) a;
-            ObjectNode ob = (ObjectNode) b;
-            if (oa.size() != ob.size()) {
-                return false;
-            }
-            List<String> keys = new ArrayList<>();
-            oa.fieldNames().forEachRemaining(keys::add);
-            ob.fieldNames().forEachRemaining(keys::add);
-            LinkedHashSet<String> uniqueKeys = new LinkedHashSet<>(keys);
-            for (String key : uniqueKeys) {
-                if (!oa.has(key) || !ob.has(key)) {
-                    return false;
-                }
-                if (!nodesEqualIgnoringOrder(oa.get(key), ob.get(key))) {
-                    return false;
-                }
-            }
-            return true;
-        }
-        return a.equals(b);
+    @Test
+    void shrinksArray() throws Exception {
+        JsonNode a = mapper.readTree("[1,2,3]");
+        JsonNode b = mapper.readTree("[1,2]");
+        List<DiffOp> ops = new DiffEngine(false).diff(a, b, "");
+        assertEquals(1, ops.size());
+        assertEquals(DiffOp.Type.REMOVE, ops.get(0).type);
+        assertEquals("/2", ops.get(0).path);
     }
 
-    private String escape(String segment) {
-        return segment.replace("~", "~0").replace("/", "~1");
+    @Test
+    void diffsNestedObjects() throws Exception {
+        JsonNode a = mapper.readTree("{\"o\":{\"x\":1,\"y\":2}}");
+        JsonNode b = mapper.readTree("{\"o\":{\"x\":1,\"y\":3,\"z\":4}}");
+        List<DiffOp> ops = new DiffEngine(false).diff(a, b, "");
+        assertEquals(2, ops.size());
+    }
+
+    @Test
+    void ignoreOrderTreatsArraysAsMultisets() throws Exception {
+        JsonNode a = mapper.readTree("{\"v\":[1,2,3]}");
+        JsonNode b = mapper.readTree("{\"v\":[3,1,2]}");
+        assertTrue(new DiffEngine(true).diff(a, b, "").isEmpty());
+        assertFalse(new DiffEngine(false).diff(a, b, "").isEmpty());
+    }
+
+    @Test
+    void ignoreOrderComparesNestedArraysRecursively() throws Exception {
+        JsonNode a = mapper.readTree("[[1,2],[3]]");
+        JsonNode b = mapper.readTree("[[3],[2,1]]");
+        assertTrue(new DiffEngine(true).diff(a, b, "").isEmpty());
+        assertFalse(new DiffEngine(false).diff(a, b, "").isEmpty());
+    }
+
+    @Test
+    void replacesRootScalar() throws Exception {
+        JsonNode a = mapper.readTree("1");
+        JsonNode b = mapper.readTree("2");
+        List<DiffOp> ops = new DiffEngine(false).diff(a, b, "");
+        assertEquals(1, ops.size());
+        assertEquals(DiffOp.Type.REPLACE, ops.get(0).type);
+        assertEquals("", ops.get(0).path);
+    }
+
+    @Test
+    void escapesPointerSegments() throws Exception {
+        JsonNode a = mapper.readTree("{\"a/b\":1}");
+        JsonNode b = mapper.readTree("{\"a/b\":2}");
+        List<DiffOp> ops = new DiffEngine(false).diff(a, b, "");
+        assertEquals(1, ops.size());
+        assertEquals("/a~1b", ops.get(0).path);
+    }
+
+    @Test
+    void treatsNumericallyEqualNumbersAsEqual() throws Exception {
+        JsonNode a = mapper.readTree("{\"x\":1}");
+        JsonNode b = mapper.readTree("{\"x\":1.0}");
+        assertTrue(new DiffEngine(false).diff(a, b, "").isEmpty());
+    }
+
+    @Test
+    void treatsNumericallyEqualNumbersInArrays() throws Exception {
+        JsonNode a = mapper.readTree("[1,2]");
+        JsonNode b = mapper.readTree("[1.0,2]");
+        assertTrue(new DiffEngine(false).diff(a, b, "").isEmpty());
+    }
+
+    @Test
+    void treatsNumericallyEqualNumbersInUnorderedArrays() throws Exception {
+        JsonNode a = mapper.readTree("[1,2]");
+        JsonNode b = mapper.readTree("[2.0,1.0]");
+        assertTrue(new DiffEngine(true).diff(a, b, "").isEmpty());
+        assertFalse(new DiffEngine(false).diff(a, b, "").isEmpty());
+    }
+
+    @Test
+    void sortsObjectKeysForDeterministicOutput() throws Exception {
+        JsonNode a = mapper.readTree("{\"z\":1,\"a\":2}");
+        JsonNode b = mapper.readTree("{\"z\":3,\"a\":4}");
+        List<DiffOp> ops = new DiffEngine(false).diff(a, b, "");
+        assertEquals(2, ops.size());
+        assertEquals("/a", ops.get(0).path);
+        assertEquals("/z", ops.get(1).path);
     }
 }
