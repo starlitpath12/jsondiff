@@ -13,6 +13,7 @@ status code suitable for use in scripts and CI pipelines.
 - Optional compact JSON Patch output (`--compact`, with `--patch`)
 - Optional unordered array comparison (`--ignore-order`)
 - Optional ANSI color output (`--color`)
+- Ignore differences at or under selected JSON Pointer paths (`--ignore`)
 - Reads files or stdin (`-`)
 - Exit codes: `0` equal, `1` differences, `2` error
 
@@ -101,6 +102,12 @@ $ java -jar target/jsondiff.jar --patch --compact left.json right.json
 [{"op":"replace","path":"/version","value":2},{"op":"add","path":"/tags/2","value":"c"},{"op":"replace","path":"/meta/owner","value":"bob"},{"op":"remove","path":"/meta/count"}]
 ```
 
+Ignore volatile fields:
+
+```bash
+java -jar target/jsondiff.jar --ignore /meta/updatedAt left.json right.json
+```
+
 Read from stdin:
 
 ```bash
@@ -120,6 +127,8 @@ mvn test
   generated paths but may require care when applying patches by hand.
 - `--ignore-order` compares arrays as multisets and, when they differ,
   reports a single replacement of the whole array.
+- `--ignore` accepts a JSON Pointer path. Differences at or beneath that
+  path are omitted from the output. The option may be repeated.
 
 ## License
 

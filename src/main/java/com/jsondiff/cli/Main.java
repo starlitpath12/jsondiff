@@ -8,7 +8,9 @@ import com.jsondiff.output.PatchRenderer;
 import com.jsondiff.output.TextRenderer;
 
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 
 public class Main {
 
@@ -24,12 +26,18 @@ public class Main {
         boolean compact = false;
         boolean help = false;
         boolean optionsEnded = false;
+        Set<String> ignoredPaths = new LinkedHashSet<>();
         List<String> positional = new ArrayList<>();
 
         for (int i = 0; i < args.length; i++) {
             String arg = args[i];
             if (!optionsEnded && "--".equals(arg)) {
                 optionsEnded = true;
+                continue;
+            }
+
+            if (!optionsEnded && (arg.startsWith("--ignore=") || arg.startsWith("--ignore-path="))) {
+                ignoredPaths.add(arg.substring(arg.indexOf('=') + 1));
                 continue;
             }
 
@@ -49,6 +57,14 @@ public class Main {
                         break;
                     case "--compact":
                         compact = true;
+                        break;
+                    case "--ignore":
+                    case "--ignore-path":
+                        if (i + 1 >= args.length) {
+                            usage();
+                            return 2;
+                        }
+                        ignoredPaths.add(args[++i]);
                         break;
                     case "-h":
                     case "--help":
@@ -82,7 +98,7 @@ public class Main {
             }
             JsonNode left = JsonReader.read(positional.get(0));
             JsonNode right = JsonReader.read(positional.get(1));
-            DiffEngine engine = new DiffEngine(ignoreOrder);
+            DiffEngine engine = new DiffEngine(ignoreOrder, ignoredPaths);
             List<DiffOp> ops = engine.diff(left, right, "");
 
             if (quiet) {
@@ -113,6 +129,7 @@ public class Main {
         System.out.println("  --quiet          Suppress output; exit code only");
         System.out.println("  --ignore-order   Treat arrays as unordered");
         System.out.println("  --color          Colorize text output");
+        System.out.println("  --ignore <path>  Ignore differences at or under a JSON Pointer path (repeatable)");
         System.out.println("  -h, --help       Show this help");
         System.out.println("Exit codes: 0 equal, 1 differences, 2 error");
     }

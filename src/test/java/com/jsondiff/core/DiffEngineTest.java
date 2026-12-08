@@ -135,4 +135,40 @@ class DiffEngineTest {
         assertTrue(new DiffEngine(true).diff(a, b, "").isEmpty());
         assertFalse(new DiffEngine(false).diff(a, b, "").isEmpty());
     }
+
+    @Test
+    void sortsObjectKeysForDeterministicOutput() throws Exception {
+        JsonNode a = mapper.readTree("{\"z\":1,\"a\":2}");
+        JsonNode b = mapper.readTree("{\"z\":3,\"a\":4}");
+        List<DiffOp> ops = new DiffEngine(false).diff(a, b, "");
+        assertEquals(2, ops.size());
+        assertEquals("/a", ops.get(0).path);
+        assertEquals("/z", ops.get(1).path);
+    }
+
+    @Test
+    void ignoresTopLevelPath() throws Exception {
+        JsonNode a = mapper.readTree("{\"meta\":{\"owner\":\"alice\",\"count\":2},\"version\":1}");
+        JsonNode b = mapper.readTree("{\"meta\":{\"owner\":\"bob\",\"count\":3},\"version\":2}");
+        List<DiffOp> ops = new DiffEngine(false, List.of("/meta")).diff(a, b, "");
+        assertEquals(1, ops.size());
+        assertEquals("/version", ops.get(0).path);
+    }
+
+    @Test
+    void ignoresNestedPath() throws Exception {
+        JsonNode a = mapper.readTree("{\"meta\":{\"owner\":\"alice\",\"count\":2}}");
+        JsonNode b = mapper.readTree("{\"meta\":{\"owner\":\"bob\",\"count\":3}}");
+        List<DiffOp> ops = new DiffEngine(false, List.of("/meta/owner")).diff(a, b, "");
+        assertEquals(1, ops.size());
+        assertEquals("/meta/count", ops.get(0).path);
+    }
+
+    @Test
+    void ignoresArrayElementPath() throws Exception {
+        JsonNode a = mapper.readTree("[1,2,3]");
+        JsonNode b = mapper.readTree("[1,9,3]");
+        List<DiffOp> ops = new DiffEngine(false, List.of("/1")).diff(a, b, "");
+        assertTrue(ops.isEmpty());
+    }
 }

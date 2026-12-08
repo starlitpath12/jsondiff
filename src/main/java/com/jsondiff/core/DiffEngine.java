@@ -1,148 +1,201 @@
 package com.jsondiff.core;
 
 import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import org.junit.jupiter.api.Test;
+import com.fasterxml.jackson.databind.node.NullNode;
 
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
+import java.util.TreeSet;
 
-import static org.junit.jupiter.api.Assertions.*;
+/**
+ * Recursively compares two JSON documents and produces semantic diff operations.
+ */
+public class DiffEngine {
 
-class DiffEngineTest {
+    private final boolean ignoreOrder;
+    private final Set<String> ignoredPaths;
 
-    private final ObjectMapper mapper = new ObjectMapper();
-
-    @Test
-    void identicalDocumentsProduceNoOps() throws Exception {
-        JsonNode a = mapper.readTree("{\"a\":1,\"b\":[1,2]}");
-        JsonNode b = mapper.readTree("{\"a\":1,\"b\":[1,2]}");
-        assertTrue(new DiffEngine(false).diff(a, b, "").isEmpty());
+    public DiffEngine(boolean ignoreOrder) {
+        this(ignoreOrder, (Collection<String>) null);
     }
 
-    @Test
-    void replacesScalarValue() throws Exception {
-        JsonNode a = mapper.readTree("{\"x\":1}");
-        JsonNode b = mapper.readTree("{\"x\":2}");
-        List<DiffOp> ops = new DiffEngine(false).diff(a, b, "");
-        assertEquals(1, ops.size());
-        assertEquals(DiffOp.Type.REPLACE, ops.get(0).type);
-        assertEquals("/x", ops.get(0).path);
+    public DiffEngine(boolean ignoreOrder, Collection<String> ignoredPaths) {
+        this.ignoreOrder = ignoreOrder;
+        this.ignoredPaths = normalizeIgnoredPaths(ignoredPaths);
     }
 
-    @Test
-    void addsAndRemovesFields() throws Exception {
-        JsonNode a = mapper.readTree("{\"a\":1,\"b\":2}");
-        JsonNode b = mapper.readTree("{\"a\":1,\"c\":3}");
-        List<DiffOp> ops = new DiffEngine(false).diff(a, b, "");
-        assertEquals(2, ops.size());
-        assertEquals(DiffOp.Type.REMOVE, ops.get(0).type);
-        assertEquals("/b", ops.get(0).path);
-        assertEquals(DiffOp.Type.ADD, ops.get(1).type);
-        assertEquals("/c", ops.get(1).path);
+    public List<DiffOp> diff(JsonNode left, JsonNode right, String path) {
+        String currentPath = path == null ? "" : path;
+        if (isIgnored(currentPath)) {
+            return new ArrayList<>();
+        }
+
+        List<DiffOp> ops = new ArrayList<>();
+        diffNodes(normalize(left), normalize(right), currentPath, ops);
+        return ops;
     }
 
-    @Test
-    void replacesArrayElementByIndex() throws Exception {
-        JsonNode a = mapper.readTree("[1,2,3]");
-        JsonNode b = mapper.readTree("[1,9,3]");
-        List<DiffOp> ops = new DiffEngine(false).diff(a, b, "");
-        assertEquals(1, ops.size());
-        assertEquals(DiffOp.Type.REPLACE, ops.get(0).type);
-        assertEquals("/1", ops.get(0).path);
+    private void diffNodes(JsonNode left, JsonNode right, String path, List<DiffOp> ops) {
+        if (nodesEqual(left, right)) {
+            return;
+        }
+
+        if (left.isObject() && right.isObject()) {
+            Set<String> keys = new TreeSet<>();
+            left.fieldNames().forEachRemaining(keys::add);
+            right.fieldNames().forEachRemaining(keys::add);
+
+            for (String key : keys) {
+                String childPath = path + "/" + escape(key);
+                boolean inLeft = left.has(key);
+                boolean inRight = right.has(key);
+
+                if (inLeft && !inRight) {
+                    ops.add(new DiffOp(DiffOp.Type.REMOVE, childPath, left.get(key), null));
+                } else if (!inLeft && inRight) {
+                    ops.add(new DiffOp(DiffOp.Type.ADD, childPath, null, right.get(key)));
+                } else {
+                    ops.addAll(diff(left.get(key), right.get(key), childPath));
+                }
+            }
+        } else if (left.isArray() && right.isArray()) {
+            if (ignoreOrder) {
+                if (!arraysEqualUnordered(left, right)) {
+                    ops.add(new DiffOp(DiffOp.Type.REPLACE, path, left, right));
+                }
+            } else {
+                int limit = Math.max(left.size(), right.size());
+                for (int i = 0; i < limit; i++) {
+                    String childPath = path + "/" + i;
+                    if (i >= left.size()) {
+                        ops.add(new DiffOp(DiffOp.Type.ADD, childPath, null, right.get(i)));
+                    } else if (i >= right.size()) {
+                        ops.add(new DiffOp(DiffOp.Type.REMOVE, childPath, left.get(i), null));
+                    } else {
+                        ops.addAll(diff(left.get(i), right.get(i), childPath));
+                    }
+                }
+            }
+        } else {
+            ops.add(new DiffOp(DiffOp.Type.REPLACE, path, left, right));
+        }
     }
 
-    @Test
-    void growsArray() throws Exception {
-        JsonNode a = mapper.readTree("[1,2]");
-        JsonNode b = mapper.readTree("[1,2,3]");
-        List<DiffOp> ops = new DiffEngine(false).diff(a, b, "");
-        assertEquals(1, ops.size());
-        assertEquals(DiffOp.Type.ADD, ops.get(0).type);
-        assertEquals("/2", ops.get(0).path);
+    private boolean nodesEqual(JsonNode left, JsonNode right) {
+        if (left == right) {
+            return true;
+        }
+        if (left == null || right == null) {
+            left = normalize(left);
+            right = normalize(right);
+        }
+        if (left.getNodeType() != right.getNodeType()) {
+            return left.isNumber() && right.isNumber() && numbersEqual(left, right);
+        }
+        if (left.isNumber() && right.isNumber()) {
+            return numbersEqual(left, right);
+        }
+        if (left.isArray() && right.isArray()) {
+            return ignoreOrder ? arraysEqualUnordered(left, right) : arraysEqualOrdered(left, right);
+        }
+        if (left.isObject() && right.isObject()) {
+            if (left.size() != right.size()) {
+                return false;
+            }
+            var fields = left.fieldNames();
+            while (fields.hasNext()) {
+                String key = fields.next();
+                if (!right.has(key) || !nodesEqual(left.get(key), right.get(key))) {
+                    return false;
+                }
+            }
+            return true;
+        }
+        return left.equals(right);
     }
 
-    @Test
-    void shrinksArray() throws Exception {
-        JsonNode a = mapper.readTree("[1,2,3]");
-        JsonNode b = mapper.readTree("[1,2]");
-        List<DiffOp> ops = new DiffEngine(false).diff(a, b, "");
-        assertEquals(1, ops.size());
-        assertEquals(DiffOp.Type.REMOVE, ops.get(0).type);
-        assertEquals("/2", ops.get(0).path);
+    private boolean arraysEqualOrdered(JsonNode left, JsonNode right) {
+        if (left.size() != right.size()) {
+            return false;
+        }
+        for (int i = 0; i < left.size(); i++) {
+            if (!nodesEqual(left.get(i), right.get(i))) {
+                return false;
+            }
+        }
+        return true;
     }
 
-    @Test
-    void diffsNestedObjects() throws Exception {
-        JsonNode a = mapper.readTree("{\"o\":{\"x\":1,\"y\":2}}");
-        JsonNode b = mapper.readTree("{\"o\":{\"x\":1,\"y\":3,\"z\":4}}");
-        List<DiffOp> ops = new DiffEngine(false).diff(a, b, "");
-        assertEquals(2, ops.size());
+    private boolean arraysEqualUnordered(JsonNode left, JsonNode right) {
+        if (left.size() != right.size()) {
+            return false;
+        }
+        List<JsonNode> remaining = new ArrayList<>();
+        for (JsonNode node : right) {
+            remaining.add(node);
+        }
+        for (JsonNode node : left) {
+            int match = -1;
+            for (int i = 0; i < remaining.size(); i++) {
+                if (nodesEqual(node, remaining.get(i))) {
+                    match = i;
+                    break;
+                }
+            }
+            if (match < 0) {
+                return false;
+            }
+            remaining.remove(match);
+        }
+        return remaining.isEmpty();
     }
 
-    @Test
-    void ignoreOrderTreatsArraysAsMultisets() throws Exception {
-        JsonNode a = mapper.readTree("{\"v\":[1,2,3]}");
-        JsonNode b = mapper.readTree("{\"v\":[3,1,2]}");
-        assertTrue(new DiffEngine(true).diff(a, b, "").isEmpty());
-        assertFalse(new DiffEngine(false).diff(a, b, "").isEmpty());
+    private boolean numbersEqual(JsonNode left, JsonNode right) {
+        return left.decimalValue().compareTo(right.decimalValue()) == 0;
     }
 
-    @Test
-    void ignoreOrderComparesNestedArraysRecursively() throws Exception {
-        JsonNode a = mapper.readTree("[[1,2],[3]]");
-        JsonNode b = mapper.readTree("[[3],[2,1]]");
-        assertTrue(new DiffEngine(true).diff(a, b, "").isEmpty());
-        assertFalse(new DiffEngine(false).diff(a, b, "").isEmpty());
+    private JsonNode normalize(JsonNode node) {
+        return node == null ? NullNode.getInstance() : node;
     }
 
-    @Test
-    void replacesRootScalar() throws Exception {
-        JsonNode a = mapper.readTree("1");
-        JsonNode b = mapper.readTree("2");
-        List<DiffOp> ops = new DiffEngine(false).diff(a, b, "");
-        assertEquals(1, ops.size());
-        assertEquals(DiffOp.Type.REPLACE, ops.get(0).type);
-        assertEquals("", ops.get(0).path);
+    private boolean isIgnored(String path) {
+        for (String ignored : ignoredPaths) {
+            if (ignored.isEmpty()) {
+                return true;
+            }
+            if (path.equals(ignored) || path.startsWith(ignored + "/")) {
+                return true;
+            }
+        }
+        return false;
     }
 
-    @Test
-    void escapesPointerSegments() throws Exception {
-        JsonNode a = mapper.readTree("{\"a/b\":1}");
-        JsonNode b = mapper.readTree("{\"a/b\":2}");
-        List<DiffOp> ops = new DiffEngine(false).diff(a, b, "");
-        assertEquals(1, ops.size());
-        assertEquals("/a~1b", ops.get(0).path);
+    private static Set<String> normalizeIgnoredPaths(Collection<String> paths) {
+        Set<String> normalized = new LinkedHashSet<>();
+        if (paths == null) {
+            return normalized;
+        }
+        for (String raw : paths) {
+            if (raw == null) {
+                continue;
+            }
+            String path = raw.trim();
+            if (path.isEmpty()) {
+                normalized.add("");
+                continue;
+            }
+            if (!path.startsWith("/")) {
+                path = "/" + path;
+            }
+            normalized.add(path);
+        }
+        return normalized;
     }
 
-    @Test
-    void treatsNumericallyEqualNumbersAsEqual() throws Exception {
-        JsonNode a = mapper.readTree("{\"x\":1}");
-        JsonNode b = mapper.readTree("{\"x\":1.0}");
-        assertTrue(new DiffEngine(false).diff(a, b, "").isEmpty());
-    }
-
-    @Test
-    void treatsNumericallyEqualNumbersInArrays() throws Exception {
-        JsonNode a = mapper.readTree("[1,2]");
-        JsonNode b = mapper.readTree("[1.0,2]");
-        assertTrue(new DiffEngine(false).diff(a, b, "").isEmpty());
-    }
-
-    @Test
-    void treatsNumericallyEqualNumbersInUnorderedArrays() throws Exception {
-        JsonNode a = mapper.readTree("[1,2]");
-        JsonNode b = mapper.readTree("[2.0,1.0]");
-        assertTrue(new DiffEngine(true).diff(a, b, "").isEmpty());
-        assertFalse(new DiffEngine(false).diff(a, b, "").isEmpty());
-    }
-
-    @Test
-    void sortsObjectKeysForDeterministicOutput() throws Exception {
-        JsonNode a = mapper.readTree("{\"z\":1,\"a\":2}");
-        JsonNode b = mapper.readTree("{\"z\":3,\"a\":4}");
-        List<DiffOp> ops = new DiffEngine(false).diff(a, b, "");
-        assertEquals(2, ops.size());
-        assertEquals("/a", ops.get(0).path);
-        assertEquals("/z", ops.get(1).path);
+    private static String escape(String segment) {
+        return segment.replace("~", "~0").replace("/", "~1");
     }
 }
