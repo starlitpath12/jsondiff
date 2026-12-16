@@ -7,6 +7,9 @@ import com.jsondiff.io.JsonReader;
 import com.jsondiff.output.PatchRenderer;
 import com.jsondiff.output.TextRenderer;
 
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -27,12 +30,18 @@ public class Main {
         boolean help = false;
         boolean optionsEnded = false;
         Set<String> ignoredPaths = new LinkedHashSet<>();
+        List<String> ignoredPathFiles = new ArrayList<>();
         List<String> positional = new ArrayList<>();
 
         for (int i = 0; i < args.length; i++) {
             String arg = args[i];
             if (!optionsEnded && "--".equals(arg)) {
                 optionsEnded = true;
+                continue;
+            }
+
+            if (!optionsEnded && arg.startsWith("--ignore-file=")) {
+                ignoredPathFiles.add(arg.substring(arg.indexOf('=') + 1));
                 continue;
             }
 
@@ -66,6 +75,13 @@ public class Main {
                         }
                         ignoredPaths.add(args[++i]);
                         break;
+                    case "--ignore-file":
+                        if (i + 1 >= args.length) {
+                            usage();
+                            return 2;
+                        }
+                        ignoredPathFiles.add(args[++i]);
+                        break;
                     case "-h":
                     case "--help":
                         help = true;
@@ -93,6 +109,19 @@ public class Main {
         }
 
         try {
+            for (String ignoreFile : ignoredPathFiles) {
+                for (String line : Files.readAllLines(Paths.get(ignoreFile), StandardCharsets.UTF_8)) {
+                    String trimmed = line.trim();
+                    if (trimmed.startsWith("\uFEFF")) {
+                        trimmed = trimmed.substring(1).trim();
+                    }
+                    if (trimmed.isEmpty() || trimmed.startsWith("#")) {
+                        continue;
+                    }
+                    ignoredPaths.add(trimmed);
+                }
+            }
+
             if (positional.get(0).equals("-") && positional.get(1).equals("-")) {
                 throw new IllegalArgumentException("cannot read standard input for both documents");
             }
@@ -130,6 +159,7 @@ public class Main {
         System.out.println("  --ignore-order   Treat arrays as unordered");
         System.out.println("  --color          Colorize text output");
         System.out.println("  --ignore <path>  Ignore differences at or under a JSON Pointer path (repeatable)");
+        System.out.println("  --ignore-file <file>  Read ignore paths from a file (one per line, # comments)");
         System.out.println("  -h, --help       Show this help");
         System.out.println("Exit codes: 0 equal, 1 differences, 2 error");
     }
