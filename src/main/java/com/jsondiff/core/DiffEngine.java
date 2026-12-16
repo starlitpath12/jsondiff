@@ -54,9 +54,13 @@ public class DiffEngine {
                 boolean inRight = right.has(key);
 
                 if (inLeft && !inRight) {
-                    ops.add(new DiffOp(DiffOp.Type.REMOVE, childPath, left.get(key), null));
+                    if (!isIgnored(childPath)) {
+                        ops.add(new DiffOp(DiffOp.Type.REMOVE, childPath, left.get(key), null));
+                    }
                 } else if (!inLeft && inRight) {
-                    ops.add(new DiffOp(DiffOp.Type.ADD, childPath, null, right.get(key)));
+                    if (!isIgnored(childPath)) {
+                        ops.add(new DiffOp(DiffOp.Type.ADD, childPath, null, right.get(key)));
+                    }
                 } else {
                     ops.addAll(diff(left.get(key), right.get(key), childPath));
                 }
@@ -71,9 +75,13 @@ public class DiffEngine {
                 for (int i = 0; i < limit; i++) {
                     String childPath = path + "/" + i;
                     if (i >= left.size()) {
-                        ops.add(new DiffOp(DiffOp.Type.ADD, childPath, null, right.get(i)));
+                        if (!isIgnored(childPath)) {
+                            ops.add(new DiffOp(DiffOp.Type.ADD, childPath, null, right.get(i)));
+                        }
                     } else if (i >= right.size()) {
-                        ops.add(new DiffOp(DiffOp.Type.REMOVE, childPath, left.get(i), null));
+                        if (!isIgnored(childPath)) {
+                            ops.add(new DiffOp(DiffOp.Type.REMOVE, childPath, left.get(i), null));
+                        }
                     } else {
                         ops.addAll(diff(left.get(i), right.get(i), childPath));
                     }

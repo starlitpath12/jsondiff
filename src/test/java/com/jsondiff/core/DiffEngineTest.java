@@ -171,4 +171,36 @@ class DiffEngineTest {
         List<DiffOp> ops = new DiffEngine(false, List.of("/1")).diff(a, b, "");
         assertTrue(ops.isEmpty());
     }
+
+    @Test
+    void ignoresRemovedObjectField() throws Exception {
+        JsonNode a = mapper.readTree("{\"a\":1,\"b\":2}");
+        JsonNode b = mapper.readTree("{\"a\":1}");
+        List<DiffOp> ops = new DiffEngine(false, List.of("/b")).diff(a, b, "");
+        assertTrue(ops.isEmpty());
+    }
+
+    @Test
+    void ignoresAddedObjectField() throws Exception {
+        JsonNode a = mapper.readTree("{\"a\":1}");
+        JsonNode b = mapper.readTree("{\"a\":1,\"b\":2}");
+        List<DiffOp> ops = new DiffEngine(false, List.of("/b")).diff(a, b, "");
+        assertTrue(ops.isEmpty());
+    }
+
+    @Test
+    void ignoresRemovedArrayElement() throws Exception {
+        JsonNode a = mapper.readTree("[1,2]");
+        JsonNode b = mapper.readTree("[1]");
+        List<DiffOp> ops = new DiffEngine(false, List.of("/1")).diff(a, b, "");
+        assertTrue(ops.isEmpty());
+    }
+
+    @Test
+    void ignoresAddedArrayElement() throws Exception {
+        JsonNode a = mapper.readTree("[1]");
+        JsonNode b = mapper.readTree("[1,2]");
+        List<DiffOp> ops = new DiffEngine(false, List.of("/1")).diff(a, b, "");
+        assertTrue(ops.isEmpty());
+    }
 }
