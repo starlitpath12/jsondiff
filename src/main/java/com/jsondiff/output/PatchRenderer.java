@@ -8,7 +8,9 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.jsondiff.core.DiffOp;
 
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 
 /**
  * Renders a list of {@link DiffOp}s as an RFC 6902 JSON Patch array.
@@ -34,8 +36,7 @@ public final class PatchRenderer {
         // operations with replacements first, removals descending, and
         // additions ascending. Operations that do not share an array parent
         // keep their original relative order.
-        List<DiffOp> ordered = new ArrayList<>(ops);
-        ordered.sort(PatchRenderer::compareOps);
+        List<DiffOp> ordered = orderOps(ops);
 
         ArrayNode array = mapper.createArrayNode();
         for (DiffOp op : ordered) {
@@ -68,21 +69,52 @@ public final class PatchRenderer {
         }
     }
 
-    private static int compareOps(DiffOp left, DiffOp right) {
+    private static List<DiffOp> orderOps(List<DiffOp> ops) {
+        List<DiffOp> ordered = new ArrayList<>(ops.size());
+        Set<String> emittedParents = new LinkedHashSet<>();
+
+        for (int i = 0; i < ops.size(); i++) {
+            ArrayContext context = arrayContext(ops.get(i).path);
+            if (context == null) {
+                ordered.add(ops.get(i));
+                continue;
+            }
+            if (emittedParents.contains(context.parent)) {
+                continue;
+            }
+
+            List<DiffOp> group = new ArrayList<>();
+            for (DiffOp candidate : ops) {
+                ArrayContext candidateContext = arrayContext(candidate.path);
+                if (candidateContext != null
+                        && candidateContext.parent.equals(context.parent)) {
+                    group.add(candidate);
+                }
+            }
+            group.sort(PatchRenderer::compareArrayOps);
+            ordered.addAll(group);
+            emittedParents.add(context.parent);
+        }
+
+        return ordered;
+    }
+
+    private static int compareArrayOps(DiffOp left, DiffOp right) {
         ArrayContext leftContext = arrayContext(left.path);
         ArrayContext rightContext = arrayContext(right.path);
-        if (leftContext != null && rightContext != null
-                && leftContext.parent.equals(rightContext.parent)) {
-            int byType = Integer.compare(typeRank(left.type), typeRank(right.type));
-            if (byType != 0) {
-                return byType;
-            }
-            if (left.type == DiffOp.Type.REMOVE) {
-                return Integer.compare(rightContext.index, leftContext.index);
-            }
-            return Integer.compare(leftContext.index, rightContext.index);
+        if (leftContext == null || rightContext == null
+                || !leftContext.parent.equals(rightContext.parent)) {
+            return 0;
         }
-        return 0;
+
+        int byType = Integer.compare(typeRank(left.type), typeRank(right.type));
+        if (byType != 0) {
+            return byType;
+        }
+        if (left.type == DiffOp.Type.REMOVE) {
+            return Integer.compare(rightContext.index, leftContext.index);
+        }
+        return Integer.compare(leftContext.index, rightContext.index);
     }
 
     private static int typeRank(DiffOp.Type type) {
