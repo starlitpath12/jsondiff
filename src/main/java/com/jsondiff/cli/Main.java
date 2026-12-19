@@ -26,6 +26,7 @@ public class Main {
         boolean quiet = false;
         boolean ignoreOrder = false;
         boolean color = false;
+        boolean noColor = false;
         boolean compact = false;
         boolean help = false;
         boolean optionsEnded = false;
@@ -64,6 +65,9 @@ public class Main {
                     case "--color":
                         color = true;
                         break;
+                    case "--no-color":
+                        noColor = true;
+                        break;
                     case "--compact":
                         compact = true;
                         break;
@@ -96,6 +100,9 @@ public class Main {
         }
 
         if (color && System.getenv("NO_COLOR") != null) {
+            color = false;
+        }
+        if (noColor) {
             color = false;
         }
 
@@ -158,7 +165,8 @@ public class Main {
         System.out.println("  --quiet          Suppress output; exit code only");
         System.out.println("  --ignore-order   Treat arrays as unordered");
         System.out.println("  --color          Colorize text output");
-        System.out.println("  --ignore <path>  Ignore differences at or under a JSON Pointer path (repeatable)");
+        System.out.println("  --no-color       Disable colorized text output");
+        System.out.println("  --ignore <path>  Ignore differences at or under a JSON Pointer path (repeatable; --ignore-path alias)");
         System.out.println("  --ignore-file <file>  Read ignore paths from a file (one per line, # comments)");
         System.out.println("  -h, --help       Show this help");
         System.out.println("Exit codes: 0 equal, 1 differences, 2 error");
