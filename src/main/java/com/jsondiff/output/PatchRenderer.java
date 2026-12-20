@@ -30,10 +30,11 @@ public final class PatchRenderer {
     public void render(List<DiffOp> ops) throws Exception {
         // RFC 6902 operations are applied in the order given. Operations on
         // different array elements can invalidate one another if removals are
-        // emitted in ascending index order, so order direct array-element
-        // operations with replacements first, removals descending, and
-        // additions ascending. Operations that do not share an array parent
-        // keep their original relative order.
+        // emitted in ascending index order, so direct array-element operations
+        // sharing one array parent are ordered with replacements first,
+        // removals descending, and additions ascending. Operations for other
+        // parents, or operations that are not direct array elements, keep their
+        // original relative order.
         List<DiffOp> ordered = orderOps(ops);
 
         ArrayNode array = mapper.createArrayNode();
@@ -68,27 +69,48 @@ public final class PatchRenderer {
     }
 
     private static List<DiffOp> orderOps(List<DiffOp> ops) {
-        // List.sort is stable, so operations that are not comparable (including
-        // all operations with different or no array parent) retain their input
-        // order. Only direct siblings of the same array parent are reordered.
+        // Reorder only contiguous runs of direct siblings of the same array
+        // parent. This keeps the comparator transitive and avoids moving an
+        // operation past an operation from a different array parent.
         List<DiffOp> ordered = new ArrayList<>(ops);
-        ordered.sort((left, right) -> {
-            ArrayContext leftContext = arrayContext(left.path);
-            ArrayContext rightContext = arrayContext(right.path);
-            if (leftContext == null || rightContext == null
-                    || !leftContext.parent.equals(rightContext.parent)) {
-                return 0;
+        int i = 0;
+        while (i < ordered.size()) {
+            ArrayContext current = arrayContext(ordered.get(i).path);
+            if (current == null) {
+                i++;
+                continue;
             }
 
-            int byType = Integer.compare(typeRank(left.type), typeRank(right.type));
-            if (byType != 0) {
-                return byType;
+            int j = i + 1;
+            while (j < ordered.size()) {
+                ArrayContext next = arrayContext(ordered.get(j).path);
+                if (next == null || !next.parent.equals(current.parent)) {
+                    break;
+                }
+                j++;
             }
-            if (left.type == DiffOp.Type.REMOVE) {
-                return Integer.compare(rightContext.index, leftContext.index);
+
+            if (j - i > 1) {
+                List<DiffOp> run = new ArrayList<>(ordered.subList(i, j));
+                run.sort((left, right) -> {
+                    int byType = Integer.compare(typeRank(left.type), typeRank(right.type));
+                    if (byType != 0) {
+                        return byType;
+                    }
+                    ArrayContext leftContext = arrayContext(left.path);
+                    ArrayContext rightContext = arrayContext(right.path);
+                    if (left.type == DiffOp.Type.REMOVE) {
+                        return Integer.compare(rightContext.index, leftContext.index);
+                    }
+                    return Integer.compare(leftContext.index, rightContext.index);
+                });
+                for (int k = 0; k < run.size(); k++) {
+                    ordered.set(i + k, run.get(k));
+                }
             }
-            return Integer.compare(leftContext.index, rightContext.index);
-        });
+
+            i = j;
+        }
         return ordered;
     }
 
