@@ -191,9 +191,15 @@ public class DiffEngine {
                 continue;
             }
             String path = raw.trim();
-            if (path.isEmpty()) {
+            if (path.startsWith("\uFEFF")) {
+                path = path.substring(1).trim();
+            }
+            if (path.isEmpty() || path.equals("/")) {
                 normalized.add("");
                 continue;
+            }
+            while (path.length() > 1 && path.endsWith("/")) {
+                path = path.substring(0, path.length() - 1);
             }
             if (!path.startsWith("/")) {
                 path = "/" + path;

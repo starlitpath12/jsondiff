@@ -203,4 +203,20 @@ class DiffEngineTest {
         List<DiffOp> ops = new DiffEngine(false, List.of("/1")).diff(a, b, "");
         assertTrue(ops.isEmpty());
     }
+
+    @Test
+    void ignoresWholeDocumentWhenGivenRootSlash() throws Exception {
+        JsonNode a = mapper.readTree("{\"version\":1}");
+        JsonNode b = mapper.readTree("{\"version\":2}");
+        List<DiffOp> ops = new DiffEngine(false, List.of("/")).diff(a, b, "");
+        assertTrue(ops.isEmpty());
+    }
+
+    @Test
+    void ignoresPathWithTrailingSlash() throws Exception {
+        JsonNode a = mapper.readTree("{\"meta\":{\"owner\":\"alice\",\"count\":2}}");
+        JsonNode b = mapper.readTree("{\"meta\":{\"owner\":\"bob\",\"count\":3}}");
+        List<DiffOp> ops = new DiffEngine(false, List.of("/meta/")).diff(a, b, "");
+        assertTrue(ops.isEmpty());
+    }
 }
