@@ -27,6 +27,10 @@ public class DiffEngine {
         this.ignoredPaths = normalizeIgnoredPaths(ignoredPaths);
     }
 
+    public List<DiffOp> diff(JsonNode left, JsonNode right) {
+        return diff(left, right, "");
+    }
+
     public List<DiffOp> diff(JsonNode left, JsonNode right, String path) {
         String currentPath = path == null ? "" : path;
         if (isIgnored(currentPath)) {

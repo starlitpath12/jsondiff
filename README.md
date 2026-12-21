@@ -12,7 +12,7 @@ status code suitable for use in scripts and CI pipelines.
 - Optional RFC 6902 JSON Patch output (`--patch`)
 - Optional compact JSON Patch output (`--compact`, with `--patch`)
 - Optional unordered array comparison (`--ignore-order`)
-- Optional ANSI color output (`--color`)
+- Optional ANSI color output (`--color`) and `--no-color`
 - Ignore differences at or under selected JSON Pointer paths (`--ignore`)
 - Read ignore paths from a file (`--ignore-file`)
 - Reads files or stdin (`-`)
