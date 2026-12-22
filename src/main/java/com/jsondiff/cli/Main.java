@@ -7,6 +7,8 @@ import com.jsondiff.io.JsonReader;
 import com.jsondiff.output.PatchRenderer;
 import com.jsondiff.output.TextRenderer;
 
+import java.io.FileOutputStream;
+import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Paths;
@@ -33,6 +35,7 @@ public class Main {
         Set<String> ignoredPaths = new LinkedHashSet<>();
         List<String> ignoredPathFiles = new ArrayList<>();
         List<String> positional = new ArrayList<>();
+        String outputFile = null;
 
         for (int i = 0; i < args.length; i++) {
             String arg = args[i];
@@ -48,6 +51,11 @@ public class Main {
 
             if (!optionsEnded && (arg.startsWith("--ignore=") || arg.startsWith("--ignore-path="))) {
                 ignoredPaths.add(arg.substring(arg.indexOf('=') + 1));
+                continue;
+            }
+
+            if (!optionsEnded && arg.startsWith("--output=")) {
+                outputFile = arg.substring(arg.indexOf('=') + 1);
                 continue;
             }
 
@@ -70,6 +78,14 @@ public class Main {
                         break;
                     case "--compact":
                         compact = true;
+                        break;
+                    case "--output":
+                    case "-o":
+                        if (i + 1 >= args.length) {
+                            usage();
+                            return 2;
+                        }
+                        outputFile = args[++i];
                         break;
                     case "--ignore":
                     case "--ignore-path":
@@ -141,10 +157,26 @@ public class Main {
                 return ops.isEmpty() ? 0 : 1;
             }
 
-            if (patch) {
-                new PatchRenderer(JsonReader.mapper(), compact).render(ops);
-            } else {
-                new TextRenderer(JsonReader.mapper(), color).render(ops);
+            if ("-".equals(outputFile)) {
+                outputFile = null;
+            }
+
+            PrintStream output = System.out;
+            boolean closeOutput = false;
+            if (outputFile != null) {
+                output = new PrintStream(new FileOutputStream(outputFile), true, StandardCharsets.UTF_8);
+                closeOutput = true;
+            }
+            try {
+                if (patch) {
+                    new PatchRenderer(JsonReader.mapper(), compact).render(ops, output);
+                } else {
+                    new TextRenderer(JsonReader.mapper(), color).render(ops, output);
+                }
+            } finally {
+                if (closeOutput) {
+                    output.close();
+                }
             }
             return ops.isEmpty() ? 0 : 1;
         } catch (Exception e) {
@@ -166,6 +198,7 @@ public class Main {
         System.out.println("  --ignore-order   Treat arrays as unordered");
         System.out.println("  --color          Colorize text output");
         System.out.println("  --no-color       Disable colorized text output");
+        System.out.println("  --output <file>, -o  Write output to a file instead of stdout (- for stdout)");
         System.out.println("  --ignore <path>  Ignore differences at or under a JSON Pointer path (repeatable; --ignore-path alias)");
         System.out.println("  --ignore-file <file>  Read ignore paths from a file (one per line, # comments)");
         System.out.println("  -h, --help       Show this help");

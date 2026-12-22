@@ -15,6 +15,7 @@ status code suitable for use in scripts and CI pipelines.
 - Optional ANSI color output (`--color`) and `--no-color`
 - Ignore differences at or under selected JSON Pointer paths (`--ignore`)
 - Read ignore paths from a file (`--ignore-file`)
+- Write results to a file (`--output`, `-o`)
 - Reads files or stdin (`-`)
 - Exit codes: `0` equal, `1` differences, `2` error
 
@@ -118,6 +119,13 @@ java -jar target/jsondiff.jar --ignore-file ignores.txt left.json right.json
 
 The ignore file contains one JSON Pointer path per line. Blank lines and
 lines beginning with `#` are ignored.
+
+Write output to a file:
+
+```bash
+java -jar target/jsondiff.jar --output diff.txt left.json right.json
+java -jar target/jsondiff.jar --patch -o patch.json left.json right.json
+```
 
 Read from stdin:
 

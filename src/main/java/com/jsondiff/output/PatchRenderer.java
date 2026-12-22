@@ -7,6 +7,7 @@ import com.fasterxml.jackson.databind.node.NullNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.jsondiff.core.DiffOp;
 
+import java.io.PrintStream;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -28,6 +29,10 @@ public final class PatchRenderer {
     }
 
     public void render(List<DiffOp> ops) throws Exception {
+        render(ops, System.out);
+    }
+
+    public void render(List<DiffOp> ops, PrintStream out) throws Exception {
         // RFC 6902 operations are applied in the order given. Operations on
         // different array elements can invalidate one another if removals are
         // emitted in ascending index order, so direct array-element operations
@@ -62,9 +67,9 @@ public final class PatchRenderer {
             array.add(entry);
         }
         if (compact) {
-            System.out.println(mapper.writeValueAsString(array));
+            out.println(mapper.writeValueAsString(array));
         } else {
-            System.out.println(mapper.writerWithDefaultPrettyPrinter().writeValueAsString(array));
+            out.println(mapper.writerWithDefaultPrettyPrinter().writeValueAsString(array));
         }
     }
 

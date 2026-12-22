@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.jsondiff.core.DiffOp;
 
+import java.io.PrintStream;
 import java.util.List;
 
 /**
@@ -20,6 +21,10 @@ public final class TextRenderer {
     }
 
     public void render(List<DiffOp> ops) {
+        render(ops, System.out);
+    }
+
+    public void render(List<DiffOp> ops, PrintStream out) {
         for (DiffOp op : ops) {
             String p = op.path.isEmpty() ? "/" : op.path;
             String line;
@@ -37,7 +42,7 @@ public final class TextRenderer {
             if (color) {
                 line = colorize(op.type, line);
             }
-            System.out.println(line);
+            out.println(line);
         }
     }
 
