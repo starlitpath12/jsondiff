@@ -19,6 +19,8 @@ import java.util.Set;
 
 public class Main {
 
+    public static final String VERSION = "1.0.0";
+
     public static int run(String[] args) {
         if (args == null) {
             args = new String[0];
@@ -31,6 +33,7 @@ public class Main {
         boolean noColor = false;
         boolean compact = false;
         boolean help = false;
+        boolean version = false;
         boolean optionsEnded = false;
         Set<String> ignoredPaths = new LinkedHashSet<>();
         List<String> ignoredPathFiles = new ArrayList<>();
@@ -79,6 +82,9 @@ public class Main {
                     case "--compact":
                         compact = true;
                         break;
+                    case "--version":
+                        version = true;
+                        break;
                     case "--output":
                     case "-o":
                         if (i + 1 >= args.length) {
@@ -122,6 +128,10 @@ public class Main {
             color = false;
         }
 
+        if (version) {
+            System.out.println("jsondiff " + VERSION);
+            return 0;
+        }
         if (help) {
             usage();
             return 0;
@@ -201,6 +211,7 @@ public class Main {
         System.out.println("  --output <file>, -o  Write output to a file instead of stdout (- for stdout)");
         System.out.println("  --ignore <path>  Ignore differences at or under a JSON Pointer path (repeatable; --ignore-path alias)");
         System.out.println("  --ignore-file <file>  Read ignore paths from a file (one per line, # comments)");
+        System.out.println("  --version        Print version information and exit");
         System.out.println("  -h, --help       Show this help");
         System.out.println("Exit codes: 0 equal, 1 differences, 2 error");
     }

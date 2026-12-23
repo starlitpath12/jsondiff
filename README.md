@@ -17,6 +17,7 @@ status code suitable for use in scripts and CI pipelines.
 - Read ignore paths from a file (`--ignore-file`)
 - Write results to a file (`--output`, `-o`)
 - Reads files or stdin (`-`)
+- Print version information (`--version`)
 - Exit codes: `0` equal, `1` differences, `2` error
 
 ## Requirements

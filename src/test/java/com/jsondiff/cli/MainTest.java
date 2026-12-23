@@ -1,0 +1,41 @@
+package com.jsondiff.cli;
+
+import org.junit.jupiter.api.Test;
+
+import java.io.ByteArrayOutputStream;
+import java.io.PrintStream;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+class MainTest {
+
+    @Test
+    void versionOptionPrintsVersionAndExitsZero() {
+        ByteArrayOutputStream output = new ByteArrayOutputStream();
+        PrintStream previous = System.out;
+        System.setOut(new PrintStream(output, true, StandardCharsets.UTF_8));
+        try {
+            assertEquals(0, Main.run(new String[]{"--version"}));
+        } finally {
+            System.setOut(previous);
+        }
+        assertTrue(output.toString(StandardCharsets.UTF_8).contains("jsondiff " + Main.VERSION));
+    }
+
+    @Test
+    void writesResultToOutputFile() throws Exception {
+        Path directory = Files.createTempDirectory("jsondiff-main-test");
+        Path left = directory.resolve("left.json");
+        Path right = directory.resolve("right.json");
+        Path output = directory.resolve("diff.txt");
+        Files.writeString(left, "{\"x\":1}", StandardCharsets.UTF_8);
+        Files.writeString(right, "{\"x\":2}", StandardCharsets.UTF_8);
+
+        assertEquals(1, Main.run(new String[]{"--output", output.toString(), left.toString(), right.toString()}));
+        assertEquals("~ /x: 1 -> 2\n", Files.readString(output, StandardCharsets.UTF_8));
+    }
+}
