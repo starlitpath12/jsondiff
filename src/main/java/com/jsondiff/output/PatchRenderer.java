@@ -1,5 +1,7 @@
 package com.jsondiff.output;
 
+import com.fasterxml.jackson.core.util.DefaultIndenter;
+import com.fasterxml.jackson.core.util.DefaultPrettyPrinter;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
@@ -18,14 +20,20 @@ public final class PatchRenderer {
 
     private final ObjectMapper mapper;
     private final boolean compact;
+    private final int indent;
 
     public PatchRenderer(ObjectMapper mapper) {
-        this(mapper, false);
+        this(mapper, false, 2);
     }
 
     public PatchRenderer(ObjectMapper mapper, boolean compact) {
+        this(mapper, compact, 2);
+    }
+
+    public PatchRenderer(ObjectMapper mapper, boolean compact, int indent) {
         this.mapper = mapper;
         this.compact = compact;
+        this.indent = indent < 0 ? 2 : indent;
     }
 
     public void render(List<DiffOp> ops) throws Exception {
@@ -66,10 +74,16 @@ public final class PatchRenderer {
             }
             array.add(entry);
         }
-        if (compact) {
+        if (compact || indent <= 0) {
             out.println(mapper.writeValueAsString(array));
-        } else {
+        } else if (indent == 2) {
             out.println(mapper.writerWithDefaultPrettyPrinter().writeValueAsString(array));
+        } else {
+            DefaultPrettyPrinter prettyPrinter = new DefaultPrettyPrinter();
+            DefaultIndenter indenter = new DefaultIndenter(" ".repeat(indent), "\n");
+            prettyPrinter.indentObjectsWith(indenter);
+            prettyPrinter.indentArraysWith(indenter);
+            out.println(mapper.writer(prettyPrinter).writeValueAsString(array));
         }
     }
 

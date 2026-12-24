@@ -39,6 +39,7 @@ public class Main {
         List<String> ignoredPathFiles = new ArrayList<>();
         List<String> positional = new ArrayList<>();
         String outputFile = null;
+        int indent = 2;
 
         for (int i = 0; i < args.length; i++) {
             String arg = args[i];
@@ -59,6 +60,20 @@ public class Main {
 
             if (!optionsEnded && arg.startsWith("--output=")) {
                 outputFile = arg.substring(arg.indexOf('=') + 1);
+                continue;
+            }
+
+            if (!optionsEnded && arg.startsWith("--indent=")) {
+                try {
+                    indent = Integer.parseInt(arg.substring(arg.indexOf('=') + 1));
+                } catch (NumberFormatException e) {
+                    usage();
+                    return 2;
+                }
+                if (indent < 0) {
+                    usage();
+                    return 2;
+                }
                 continue;
             }
 
@@ -107,6 +122,22 @@ public class Main {
                             return 2;
                         }
                         ignoredPathFiles.add(args[++i]);
+                        break;
+                    case "--indent":
+                        if (i + 1 >= args.length) {
+                            usage();
+                            return 2;
+                        }
+                        try {
+                            indent = Integer.parseInt(args[++i]);
+                        } catch (NumberFormatException e) {
+                            usage();
+                            return 2;
+                        }
+                        if (indent < 0) {
+                            usage();
+                            return 2;
+                        }
                         break;
                     case "-h":
                     case "--help":
@@ -179,7 +210,7 @@ public class Main {
             }
             try {
                 if (patch) {
-                    new PatchRenderer(JsonReader.mapper(), compact).render(ops, output);
+                    new PatchRenderer(JsonReader.mapper(), compact, indent).render(ops, output);
                 } else {
                     new TextRenderer(JsonReader.mapper(), color).render(ops, output);
                 }
@@ -204,6 +235,7 @@ public class Main {
         System.out.println("Options:");
         System.out.println("  --patch          Output RFC 6902 JSON Patch");
         System.out.println("  --compact        Compact JSON Patch output (with --patch)");
+        System.out.println("  --indent <n>     Indent pretty JSON Patch output by n spaces (default 2; 0 for single line)");
         System.out.println("  --quiet          Suppress output; exit code only");
         System.out.println("  --ignore-order   Treat arrays as unordered");
         System.out.println("  --color          Colorize text output");

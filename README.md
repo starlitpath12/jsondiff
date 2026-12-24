@@ -11,6 +11,7 @@ status code suitable for use in scripts and CI pipelines.
 - Added (`+`), removed (`-`), and changed (`~`) entries with JSON Pointer paths
 - Optional RFC 6902 JSON Patch output (`--patch`)
 - Optional compact JSON Patch output (`--compact`, with `--patch`)
+- Configurable JSON Patch indentation (`--indent`, with `--patch`)
 - Optional unordered array comparison (`--ignore-order`)
 - Optional ANSI color output (`--color`) and `--no-color`
 - Ignore differences at or under selected JSON Pointer paths (`--ignore`)
@@ -103,6 +104,12 @@ Compact JSON Patch output:
 ```bash
 $ java -jar target/jsondiff.jar --patch --compact left.json right.json
 [{"op":"replace","path":"/version","value":2},{"op":"add","path":"/tags/2","value":"c"},{"op":"replace","path":"/meta/owner","value":"bob"},{"op":"remove","path":"/meta/count"}]
+```
+
+Indent JSON Patch output:
+
+```bash
+$ java -jar target/jsondiff.jar --patch --indent 4 left.json right.json
 ```
 
 Ignore volatile fields:
