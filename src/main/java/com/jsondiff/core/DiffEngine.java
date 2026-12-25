@@ -32,7 +32,7 @@ public class DiffEngine {
     }
 
     public List<DiffOp> diff(JsonNode left, JsonNode right, String path) {
-        String currentPath = path == null ? "" : path;
+        String currentPath = normalizePath(path);
         if (isIgnored(currentPath)) {
             return new ArrayList<>();
         }
@@ -209,6 +209,23 @@ public class DiffEngine {
                 path = "/" + path;
             }
             normalized.add(path);
+        }
+        return normalized;
+    }
+
+    private static String normalizePath(String path) {
+        if (path == null) {
+            return "";
+        }
+        String normalized = path;
+        if (normalized.equals("/")) {
+            normalized = "";
+        }
+        while (normalized.length() > 1 && normalized.endsWith("/")) {
+            normalized = normalized.substring(0, normalized.length() - 1);
+        }
+        if (!normalized.isEmpty() && !normalized.startsWith("/")) {
+            normalized = "/" + normalized;
         }
         return normalized;
     }
