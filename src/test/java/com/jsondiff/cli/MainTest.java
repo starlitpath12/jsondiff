@@ -38,4 +38,42 @@ class MainTest {
         assertEquals(1, Main.run(new String[]{"--output", output.toString(), left.toString(), right.toString()}));
         assertEquals("~ /x: 1 -> 2\n", Files.readString(output, StandardCharsets.UTF_8));
     }
+
+    @Test
+    void basePathOptionPrefixesPaths() throws Exception {
+        Path directory = Files.createTempDirectory("jsondiff-main-test");
+        Path left = directory.resolve("left.json");
+        Path right = directory.resolve("right.json");
+        Files.writeString(left, "{\"x\":1}", StandardCharsets.UTF_8);
+        Files.writeString(right, "{\"x\":2}", StandardCharsets.UTF_8);
+
+        ByteArrayOutputStream output = new ByteArrayOutputStream();
+        PrintStream previous = System.out;
+        System.setOut(new PrintStream(output, true, StandardCharsets.UTF_8));
+        try {
+            assertEquals(1, Main.run(new String[]{"--base-path", "/root/", left.toString(), right.toString()}));
+        } finally {
+            System.setOut(previous);
+        }
+        assertEquals("~ /root/x: 1 -> 2\n", output.toString(StandardCharsets.UTF_8));
+    }
+
+    @Test
+    void basePathAliasPrefixFormWorks() throws Exception {
+        Path directory = Files.createTempDirectory("jsondiff-main-test");
+        Path left = directory.resolve("left.json");
+        Path right = directory.resolve("right.json");
+        Files.writeString(left, "{\"x\":1}", StandardCharsets.UTF_8);
+        Files.writeString(right, "{\"x\":2}", StandardCharsets.UTF_8);
+
+        ByteArrayOutputStream output = new ByteArrayOutputStream();
+        PrintStream previous = System.out;
+        System.setOut(new PrintStream(output, true, StandardCharsets.UTF_8));
+        try {
+            assertEquals(1, Main.run(new String[]{"--prefix=/embedded", left.toString(), right.toString()}));
+        } finally {
+            System.setOut(previous);
+        }
+        assertEquals("~ /embedded/x: 1 -> 2\n", output.toString(StandardCharsets.UTF_8));
+    }
 }

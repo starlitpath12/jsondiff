@@ -39,6 +39,7 @@ public class Main {
         List<String> ignoredPathFiles = new ArrayList<>();
         List<String> positional = new ArrayList<>();
         String outputFile = null;
+        String basePath = "";
         int indent = 2;
 
         for (int i = 0; i < args.length; i++) {
@@ -60,6 +61,13 @@ public class Main {
 
             if (!optionsEnded && arg.startsWith("--output=")) {
                 outputFile = arg.substring(arg.indexOf('=') + 1);
+                continue;
+            }
+
+            if (!optionsEnded && (arg.startsWith("--base-path=") || arg.startsWith("--base=")
+                    || arg.startsWith("--prefix=") || arg.startsWith("--path-prefix=")
+                    || arg.startsWith("--root="))) {
+                basePath = arg.substring(arg.indexOf('=') + 1);
                 continue;
             }
 
@@ -107,6 +115,17 @@ public class Main {
                             return 2;
                         }
                         outputFile = args[++i];
+                        break;
+                    case "--base-path":
+                    case "--base":
+                    case "--prefix":
+                    case "--path-prefix":
+                    case "--root":
+                        if (i + 1 >= args.length) {
+                            usage();
+                            return 2;
+                        }
+                        basePath = args[++i];
                         break;
                     case "--ignore":
                     case "--ignore-path":
@@ -192,7 +211,7 @@ public class Main {
             JsonNode left = JsonReader.read(positional.get(0));
             JsonNode right = JsonReader.read(positional.get(1));
             DiffEngine engine = new DiffEngine(ignoreOrder, ignoredPaths);
-            List<DiffOp> ops = engine.diff(left, right, "");
+            List<DiffOp> ops = engine.diff(left, right, basePath);
 
             if (quiet) {
                 return ops.isEmpty() ? 0 : 1;
@@ -241,6 +260,8 @@ public class Main {
         System.out.println("  --color          Colorize text output");
         System.out.println("  --no-color       Disable colorized text output");
         System.out.println("  --output <file>, -o  Write output to a file instead of stdout (- for stdout)");
+        System.out.println("  --base-path <path>, --base, --prefix, --path-prefix, --root");
+        System.out.println("                   Prefix all JSON Pointer paths in the output (alias forms accepted)");
         System.out.println("  --ignore <path>  Ignore differences at or under a JSON Pointer path (repeatable; --ignore-path alias)");
         System.out.println("  --ignore-file <file>  Read ignore paths from a file (one per line, # comments)");
         System.out.println("  --version        Print version information and exit");
