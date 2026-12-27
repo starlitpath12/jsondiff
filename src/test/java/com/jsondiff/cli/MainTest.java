@@ -76,4 +76,42 @@ class MainTest {
         }
         assertEquals("~ /embedded/x: 1 -> 2\n", output.toString(StandardCharsets.UTF_8));
     }
+
+    @Test
+    void summaryOptionPrintsDifferenceCounts() throws Exception {
+        Path directory = Files.createTempDirectory("jsondiff-main-test");
+        Path left = directory.resolve("left.json");
+        Path right = directory.resolve("right.json");
+        Files.writeString(left, "{\"a\":1,\"b\":2,\"c\":3}", StandardCharsets.UTF_8);
+        Files.writeString(right, "{\"a\":9,\"d\":4}", StandardCharsets.UTF_8);
+
+        ByteArrayOutputStream output = new ByteArrayOutputStream();
+        PrintStream previous = System.out;
+        System.setOut(new PrintStream(output, true, StandardCharsets.UTF_8));
+        try {
+            assertEquals(1, Main.run(new String[]{"--summary", left.toString(), right.toString()}));
+        } finally {
+            System.setOut(previous);
+        }
+        assertEquals("3 differences (1 added, 1 removed, 1 changed)\n", output.toString(StandardCharsets.UTF_8));
+    }
+
+    @Test
+    void summaryAliasPrintsZeroDifferences() throws Exception {
+        Path directory = Files.createTempDirectory("jsondiff-main-test");
+        Path left = directory.resolve("left.json");
+        Path right = directory.resolve("right.json");
+        Files.writeString(left, "{\"x\":1}", StandardCharsets.UTF_8);
+        Files.writeString(right, "{\"x\":1}", StandardCharsets.UTF_8);
+
+        ByteArrayOutputStream output = new ByteArrayOutputStream();
+        PrintStream previous = System.out;
+        System.setOut(new PrintStream(output, true, StandardCharsets.UTF_8));
+        try {
+            assertEquals(0, Main.run(new String[]{"--count", left.toString(), right.toString()}));
+        } finally {
+            System.setOut(previous);
+        }
+        assertEquals("0 differences\n", output.toString(StandardCharsets.UTF_8));
+    }
 }

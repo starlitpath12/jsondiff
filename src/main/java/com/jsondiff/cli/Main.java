@@ -34,6 +34,7 @@ public class Main {
         boolean compact = false;
         boolean help = false;
         boolean version = false;
+        boolean summary = false;
         boolean optionsEnded = false;
         Set<String> ignoredPaths = new LinkedHashSet<>();
         List<String> ignoredPathFiles = new ArrayList<>();
@@ -107,6 +108,12 @@ public class Main {
                         break;
                     case "--version":
                         version = true;
+                        break;
+                    case "--summary":
+                    case "--count":
+                    case "--stats":
+                    case "--totals":
+                        summary = true;
                         break;
                     case "--output":
                     case "-o":
@@ -228,7 +235,23 @@ public class Main {
                 closeOutput = true;
             }
             try {
-                if (patch) {
+                if (summary) {
+                    long added = ops.stream().filter(op -> op.type == DiffOp.Type.ADD).count();
+                    long removed = ops.stream().filter(op -> op.type == DiffOp.Type.REMOVE).count();
+                    long changed = ops.stream().filter(op -> op.type == DiffOp.Type.REPLACE).count();
+                    StringBuilder line = new StringBuilder();
+                    line.append(ops.size()).append(ops.size() == 1 ? " difference" : " differences");
+                    if (!ops.isEmpty()) {
+                        line.append(" (")
+                                .append(added).append(added == 1 ? " added" : " added")
+                                .append(", ")
+                                .append(removed).append(removed == 1 ? " removed" : " removed")
+                                .append(", ")
+                                .append(changed).append(changed == 1 ? " changed" : " changed")
+                                .append(")");
+                    }
+                    output.println(line);
+                } else if (patch) {
                     new PatchRenderer(JsonReader.mapper(), compact, indent).render(ops, output);
                 } else {
                     new TextRenderer(JsonReader.mapper(), color).render(ops, output);
@@ -256,6 +279,8 @@ public class Main {
         System.out.println("  --compact        Compact JSON Patch output (with --patch)");
         System.out.println("  --indent <n>     Indent pretty JSON Patch output by n spaces (default 2; 0 for single line)");
         System.out.println("  --quiet          Suppress output; exit code only");
+        System.out.println("  --summary, --count, --stats, --totals");
+        System.out.println("                   Print only a summary of difference counts");
         System.out.println("  --ignore-order   Treat arrays as unordered");
         System.out.println("  --color          Colorize text output");
         System.out.println("  --no-color       Disable colorized text output");

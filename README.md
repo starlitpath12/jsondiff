@@ -18,6 +18,7 @@ status code suitable for use in scripts and CI pipelines.
 - Read ignore paths from a file (`--ignore-file`)
 - Prefix all reported JSON Pointer paths (`--base-path`, with aliases)
 - Write results to a file (`--output`, `-o`)
+- Print only a summary of difference counts (`--summary`, with aliases)
 - Reads files or stdin (`-`)
 - Print version information (`--version`)
 - Exit codes: `0` equal, `1` differences, `2` error
@@ -142,6 +143,13 @@ java -jar target/jsondiff.jar --output diff.txt left.json right.json
 java -jar target/jsondiff.jar --patch -o patch.json left.json right.json
 ```
 
+Print a summary of difference counts:
+
+```bash
+java -jar target/jsondiff.jar --summary left.json right.json
+java -jar target/jsondiff.jar --count left.json right.json
+```
+
 Read from stdin:
 
 ```bash
@@ -167,6 +175,9 @@ mvn test
   lines beginning with `#` are ignored.
 - `--base-path` prefixes every reported JSON Pointer path. Ignored paths
   are matched against those prefixed paths.
+- `--summary` prints the total number of differences and counts of added,
+  removed, and changed entries. Its aliases are `--count`, `--stats`, and
+  `--totals`.
 
 ## License
 
