@@ -217,7 +217,7 @@ public class DiffEngine {
         if (path == null) {
             return "";
         }
-        String normalized = path;
+        String normalized = path.trim();
         if (normalized.equals("/")) {
             normalized = "";
         }
