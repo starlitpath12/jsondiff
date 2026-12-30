@@ -219,4 +219,22 @@ class DiffEngineTest {
         List<DiffOp> ops = new DiffEngine(false, List.of("/meta/")).diff(a, b, "");
         assertTrue(ops.isEmpty());
     }
+
+    @Test
+    void normalizesBasePathWhitespaceAndTrailingSlashes() throws Exception {
+        JsonNode a = mapper.readTree("{\"x\":1}");
+        JsonNode b = mapper.readTree("{\"x\":2}");
+        List<DiffOp> ops = new DiffEngine(false).diff(a, b, "  /root//  ");
+        assertEquals(1, ops.size());
+        assertEquals("/root/x", ops.get(0).path);
+    }
+
+    @Test
+    void normalizesIgnoredPathWhitespaceAndTrailingSlashes() throws Exception {
+        JsonNode a = mapper.readTree("{\"meta\":{\"owner\":\"alice\",\"count\":2},\"version\":1}");
+        JsonNode b = mapper.readTree("{\"meta\":{\"owner\":\"bob\",\"count\":3},\"version\":2}");
+        List<DiffOp> ops = new DiffEngine(false, List.of("  /meta//  ")).diff(a, b, "");
+        assertEquals(1, ops.size());
+        assertEquals("/version", ops.get(0).path);
+    }
 }
