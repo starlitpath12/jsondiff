@@ -201,7 +201,11 @@ public class Main {
         try {
             for (String ignoreFile : ignoredPathFiles) {
                 for (String line : Files.readAllLines(Paths.get(ignoreFile), StandardCharsets.UTF_8)) {
-                    String trimmed = line.trim();
+                    String trimmed = line;
+                    if (trimmed.startsWith("\uFEFF")) {
+                        trimmed = trimmed.substring(1);
+                    }
+                    trimmed = trimmed.trim();
                     if (trimmed.startsWith("\uFEFF")) {
                         trimmed = trimmed.substring(1).trim();
                     }
