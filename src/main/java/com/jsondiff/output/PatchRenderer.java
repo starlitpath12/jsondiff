@@ -41,6 +41,9 @@ public final class PatchRenderer {
     }
 
     public void render(List<DiffOp> ops, PrintStream out) throws Exception {
+        if (ops == null) {
+            ops = List.of();
+        }
         // RFC 6902 operations are applied in the order given. Operations on
         // different array elements can invalidate one another if removals are
         // emitted in ascending index order, so direct array-element operations
@@ -157,6 +160,9 @@ public final class PatchRenderer {
         String parent = path.substring(0, slash);
         String segment = path.substring(slash + 1);
         if (segment.isEmpty()) {
+            return null;
+        }
+        if (segment.length() > 1 && segment.charAt(0) == '0') {
             return null;
         }
         for (int i = 0; i < segment.length(); i++) {

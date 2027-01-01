@@ -25,6 +25,9 @@ public final class TextRenderer {
     }
 
     public void render(List<DiffOp> ops, PrintStream out) {
+        if (ops == null) {
+            return;
+        }
         for (DiffOp op : ops) {
             String p = op.path.isEmpty() ? "/" : op.path;
             String line;

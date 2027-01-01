@@ -223,6 +223,9 @@ public class Main {
             JsonNode right = JsonReader.read(positional.get(1));
             DiffEngine engine = new DiffEngine(ignoreOrder, ignoredPaths);
             List<DiffOp> ops = engine.diff(left, right, basePath);
+            if (ops == null) {
+                ops = new ArrayList<>();
+            }
 
             if (quiet) {
                 return ops.isEmpty() ? 0 : 1;

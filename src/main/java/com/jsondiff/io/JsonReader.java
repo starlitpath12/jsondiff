@@ -1,11 +1,12 @@
 package com.jsondiff.io;
 
-import com.fasterxml.jackson.core.JsonParser;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
-import java.io.File;
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Paths;
 
 /**
  * Reads JSON from a file path or from standard input when the spec is "-".
@@ -21,12 +22,21 @@ public final class JsonReader {
         if (spec == null) {
             throw new IllegalArgumentException("input spec must not be null");
         }
+        byte[] bytes;
         if ("-".equals(spec)) {
-            JsonParser parser = MAPPER.createParser(System.in);
-            parser.disable(JsonParser.Feature.AUTO_CLOSE_SOURCE);
-            return MAPPER.readTree(parser);
+            bytes = System.in.readAllBytes();
+        } else {
+            bytes = Files.readAllBytes(Paths.get(spec));
         }
-        return MAPPER.readTree(new File(spec));
+
+        int offset = 0;
+        if (bytes.length >= 3
+                && (bytes[0] & 0xFF) == 0xEF
+                && (bytes[1] & 0xFF) == 0xBB
+                && (bytes[2] & 0xFF) == 0xBF) {
+            offset = 3;
+        }
+        return MAPPER.readTree(new ByteArrayInputStream(bytes, offset, bytes.length - offset));
     }
 
     public static ObjectMapper mapper() {
