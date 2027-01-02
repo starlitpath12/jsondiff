@@ -57,7 +57,7 @@ public class Main {
             }
 
             if (!optionsEnded && (arg.startsWith("--ignore=") || arg.startsWith("--ignore-path="))) {
-                ignoredPaths.add(arg.substring(arg.indexOf('=') + 1));
+                ignoredPaths.add(stripBom(arg.substring(arg.indexOf('=') + 1)));
                 continue;
             }
 
@@ -69,7 +69,7 @@ public class Main {
             if (!optionsEnded && (arg.startsWith("--base-path=") || arg.startsWith("--base=")
                     || arg.startsWith("--prefix=") || arg.startsWith("--path-prefix=")
                     || arg.startsWith("--root="))) {
-                basePath = arg.substring(arg.indexOf('=') + 1);
+                basePath = stripBom(arg.substring(arg.indexOf('=') + 1));
                 continue;
             }
 
@@ -133,7 +133,7 @@ public class Main {
                             usage();
                             return 2;
                         }
-                        basePath = args[++i];
+                        basePath = stripBom(args[++i]);
                         break;
                     case "--ignore":
                     case "--ignore-path":
@@ -141,7 +141,7 @@ public class Main {
                             usage();
                             return 2;
                         }
-                        ignoredPaths.add(args[++i]);
+                        ignoredPaths.add(stripBom(args[++i]));
                         break;
                     case "--ignore-file":
                         if (i + 1 >= args.length) {
@@ -202,14 +202,7 @@ public class Main {
         try {
             for (String ignoreFile : ignoredPathFiles) {
                 for (String line : Files.readAllLines(Paths.get(ignoreFile), StandardCharsets.UTF_8)) {
-                    String trimmed = line;
-                    if (trimmed.startsWith("\uFEFF")) {
-                        trimmed = trimmed.substring(1);
-                    }
-                    trimmed = trimmed.trim();
-                    if (trimmed.startsWith("\uFEFF")) {
-                        trimmed = trimmed.substring(1).trim();
-                    }
+                    String trimmed = stripBom(line);
                     if (trimmed.isEmpty() || trimmed.startsWith("#")) {
                         continue;
                     }
@@ -305,5 +298,20 @@ public class Main {
         System.out.println("  --version        Print version information and exit");
         System.out.println("  -h, --help       Show this help");
         System.out.println("Exit codes: 0 equal, 1 differences, 2 error");
+    }
+
+    private static String stripBom(String value) {
+        if (value == null) {
+            return null;
+        }
+        String result = value;
+        if (result.startsWith("\uFEFF")) {
+            result = result.substring(1);
+        }
+        result = result.trim();
+        if (result.startsWith("\uFEFF")) {
+            result = result.substring(1).trim();
+        }
+        return result;
     }
 }
