@@ -11,6 +11,7 @@ import java.io.FileOutputStream;
 import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
@@ -238,6 +239,11 @@ public class Main {
             PrintStream output = System.out;
             boolean closeOutput = false;
             if (outputFile != null) {
+                Path outputPath = Paths.get(outputFile);
+                Path parent = outputPath.toAbsolutePath().getParent();
+                if (parent != null) {
+                    Files.createDirectories(parent);
+                }
                 output = new PrintStream(new FileOutputStream(outputFile), true, StandardCharsets.UTF_8);
                 closeOutput = true;
             }
